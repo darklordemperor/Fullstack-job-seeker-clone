@@ -2,6 +2,8 @@
 
 A full-stack JobsDB-style job marketplace with separate workflows for job seekers, employers, and administrators. The repository is a single monorepo with a Spring Boot API, an Angular web app, shared contract notes, and Docker Compose orchestration for local PostgreSQL, pgAdmin, backend, frontend, and uploaded profile images.
 
+See the [frontend guide](frontend/README.md) for Angular development and the [contract index](contracts/README.md) for feature specifications, architecture and verification guides.
+
 ## Repository Map
 
 ```text
@@ -9,7 +11,7 @@ Fullstack-job-seeker-clone/
 |-- backend/                 Spring Boot 4 REST API
 |   |-- src/main/java/...     Clean Architecture application code
 |   |-- src/main/resources/   application.yml and Flyway migrations
-|   |-- src/test/java/...     backend unit and slice tests
+|   |-- src/test/java/...     unit, slice, architecture and database integration tests
 |   `-- pom.xml              Maven build
 |-- frontend/                Angular 21 web app
 |   |-- src/app/             routes, features, data repositories, domain models
@@ -17,11 +19,14 @@ Fullstack-job-seeker-clone/
 |   |-- public/              static public assets
 |   |-- nginx.conf           production reverse proxy and SPA routing
 |   `-- package.json         npm scripts and dependencies
-|-- contracts/               API notes, examples, and future generated clients
+|-- contracts/               API contracts, architecture and dated verification reports
+|-- .github/workflows/        backend, frontend, browser and container verification
 |-- docker-compose.yml       production-like local stack
 |-- docker-compose.dev.yml   hot-reload development overrides
+|-- docker-compose.verify.yml isolated production-container verification overrides
 |-- .env.example             safe local environment template
 |-- AGENTS.md                repository guidance for coding agents
+|-- CLAUDE.md                Claude Code entry point; defers to AGENTS.md
 `-- README.md
 ```
 
@@ -42,12 +47,12 @@ backend/src/main/java/com/darklordempeor/jobsdb/
 |-- application/
 |   |-- model/               commands, results, hiring projections and snapshots
 |   |-- port/                focused persistence, password, token and storage contracts
-|   `-- usecase/             auth, admin, employer, and job-seeker orchestration
+|   `-- usecase/             auth, admin, employer, job-seeker, interview and notification workflows
 |-- infrastructure/
 |   |-- persistence/
 |   |   |-- entity/          JPA entities
 |   |   |-- repository/      Spring Data JPA repositories
-|   |   `-- adapter/         domain repository adapters
+|   |   `-- adapter/         JPA/JDBC adapters for repository and application ports
 |   |-- security/            stateless JWT, Spring Security, Swagger config
 |   |-- storage/             local profile-image storage and upload resources
 |   `-- email/               SMTP email adapter
@@ -68,8 +73,16 @@ backend/src/main/resources/
     |-- V2__seed_admin.sql
     |-- V3__reset_seed_admin_password.sql
     |-- V4__profile_fields_certifications_and_seed_jobs.sql
-    `-- V5__hiring_workflows.sql
+    |-- V5__hiring_workflows.sql
+    |-- V6__interview_scheduling.sql
+    |-- V7__interview_lifecycle.sql
+    |-- V8__in_app_notifications.sql
+    |-- V9__saved_searches.sql
+    |-- V10__private_resume_versions.sql
+    `-- V11__interview_scorecards.sql
 ```
+
+Private résumé bytes are stored in PostgreSQL through `ResumePort`; `/uploads/**` serves profile images only. Hiring analytics reads the existing schema and adds no migration.
 
 Backend source dependencies (arrows point toward the dependency):
 
@@ -155,8 +168,9 @@ frontend/src/app/
 |   |-- home/                public landing/search entry
 |   |-- auth/                login and registration
 |   |-- jobs/                public job list, filters, and details
-|   |-- job-seeker/          profile/work history, avatars, private résumés, saved jobs/searches, applications, interviews, settings
+|   |-- job-seeker/          profile/work history, avatars, private résumés, saved jobs/searches, applications and settings
 |   |-- employer/            dashboard, hiring analytics, post/manage jobs, applicants, interview scorecards, settings
+|   |-- interviews/          shared candidate/employer schedules, outcomes and history
 |   |-- notifications/       private inbox, unread filtering and record links
 |   `-- admin/               dashboard, users, bans, application moderation
 `-- shared/
@@ -177,19 +191,25 @@ flowchart TD
     Auth --> RegisterSeeker["register-job-seeker"]
     Auth --> RegisterEmployer["register-employer"]
 
+    Root --> Notifications["notifications<br/>authenticated users"]
+
     Root --> Seeker["job-seeker<br/>ROLE_JOB_SEEKER"]
     Seeker --> SeekerProfile["profile"]
     Seeker --> SeekerApplications["my-applications"]
     Seeker --> SeekerSavedJobs["saved-jobs"]
+    Seeker --> SeekerSavedSearches["saved-searches"]
+    Seeker --> SeekerResumes["resumes"]
     Seeker --> SeekerInterviews["interviews"]
     Seeker --> SeekerSettings["settings"]
 
     Root --> Employer["employer<br/>ROLE_EMPLOYER"]
     Employer --> EmployerDashboard["dashboard"]
+    Employer --> EmployerAnalytics["analytics"]
     Employer --> PostJob["post-job"]
     Employer --> ManageJobs["manage-jobs"]
     Employer --> Applicants["applicants/:id"]
     Employer --> EmployerInterviews["interviews"]
+    Employer --> EmployerScorecard["interviews/:id/scorecard"]
     Employer --> EmployerSettings["settings"]
 
     Root --> Admin["admin<br/>ROLE_ADMIN"]
@@ -232,6 +252,9 @@ flowchart LR
 - Upload a JPG or PNG profile image up to 5 MB. The backend crops and resizes it to a `256 x 256` PNG.
 - Apply to active jobs, save/unsave jobs, and follow a paginated application history.
 - Preserve the profile details submitted with each application, even after later profile edits.
+- Manage up to ten private PDF résumé versions (5 MiB each), select one for future applications and retain the exact submitted PDF. Referenced versions cannot be deleted.
+- Save up to twenty searches with keyword, location and salary criteria, browse current matches and pause/resume first-publication in-app alerts without historical backfill.
+- Accept or decline interview proposals, cancel meetings, view schedule history and download confirmed meetings as calendar files.
 - Save contact and opt-in preferences. Profile discovery and recommendation delivery are not available yet; the settings screen makes this explicit.
 
 ### Employer
@@ -241,6 +264,9 @@ flowchart LR
 - Review a paginated applicant pipeline with stage filters, submitted-profile snapshots, and private notes.
 - Move applicants from Submitted to Reviewing or Rejected, then from Reviewing to Hired or Rejected, with concurrency protection and status history.
 - View dashboard counts derived from owned jobs and applications.
+- Propose and reschedule interviews, record completed/no-show outcomes, inspect schedule revisions and create subsequent rounds.
+- Save private interview scorecard drafts with revision history and finalize a completed interview assessment. Final feedback is immutable and never exposed to candidates.
+- Review hiring analytics by UTC application-submission cohort and optional owned job: recorded funnels, conversions, current statuses and average/median time-to-hire with missing-history counts.
 
 ### Admin
 
@@ -248,6 +274,12 @@ flowchart LR
 - Page through users, ban users with an audited reason, and lift bans.
 - Page through applications and delete them with a persisted audit reason.
 - Close jobs.
+
+### In-App Notifications
+
+- Authenticated users have a private inbox, unread count and links to the relevant job, application or interview.
+- Application/interview updates and saved-search job matches are persisted with the triggering workflow transaction.
+- Read state persists; internal hiring notes and scorecards remain private. Email and push delivery are not part of this feature.
 
 ## Technology
 
@@ -286,7 +318,7 @@ Create the root environment file:
 Copy-Item .env.example .env
 ```
 
-Update placeholder secrets in `.env`, then start PostgreSQL and pgAdmin:
+Update placeholder secrets in `.env`, then start PostgreSQL and pgAdmin. Compose reads this file automatically. When running Maven directly, export matching `DB_NAME`, `DB_USER`, `DB_PASS`, `DB_PORT` and `JWT_SECRET` values into that terminal if you changed the defaults; `application.yml` reads process environment variables, not the root `.env` file.
 
 Use a valid email such as `admin@example.com` for `PGADMIN_EMAIL`; pgAdmin rejects reserved suffixes such as `.local`. This pgAdmin login is separate from the application's seeded `admin@jobsdb.local` account.
 
@@ -305,7 +337,7 @@ Run the frontend in a second terminal:
 
 ```powershell
 cd frontend
-npm.cmd install
+npm.cmd ci
 npm.cmd start
 ```
 
@@ -335,13 +367,22 @@ Flyway creates:
 
 | Area | Endpoints |
 | --- | --- |
-| Authentication | `POST /api/auth/register/job-seeker`, `POST /api/auth/register/employer`, `POST /api/auth/login`, `POST /api/auth/refresh-token` |
+| Authentication | `POST /api/auth/register/job-seeker`, `POST /api/auth/register/employer`, `POST /api/auth/login`, `POST /api/auth/refresh-token`, `POST /api/auth/logout` |
 | Public jobs | `GET /api/jobs`, `GET /api/jobs/{id}` |
-| Job seeker | `GET /api/job-seeker/profile`, `PUT /api/job-seeker/profile`, `POST /api/job-seeker/profile/image` |
-| Applications | `POST /api/applications`, `GET /api/applications/my` |
-| Employer profile | `GET /api/employer/profile`, `PUT /api/employer/profile` |
-| Employer jobs | `POST /api/jobs`, `PUT /api/jobs/{id}`, `PATCH /api/jobs/{id}/status`, `GET /api/employer/jobs`, `GET /api/employer/jobs/{id}/applicants` |
-| Admin | `GET /api/admin/stats`, `GET /api/admin/users`, `POST /api/admin/users/{id}/ban`, `DELETE /api/admin/users/{id}/ban`, `GET /api/admin/applications`, `DELETE /api/admin/applications/{id}`, `PATCH /api/admin/jobs/{id}/close` |
+| Candidate profile/settings | `GET/PUT /api/job-seeker/profile`, `POST /api/job-seeker/profile/image`, `GET/PUT /api/job-seeker/settings` |
+| Applications | `POST /api/applications`, `GET /api/applications/my/page`, `GET /api/applications/{applicationId}` |
+| Saved jobs | `GET /api/job-seeker/saved-jobs/page`, `PUT/DELETE /api/job-seeker/saved-jobs/{jobId}`, `GET /api/job-seeker/jobs/{jobId}/state` |
+| Saved searches | `GET/POST /api/job-seeker/saved-searches`, `PATCH/DELETE /api/job-seeker/saved-searches/{searchId}`, `GET /api/job-seeker/saved-searches/{searchId}/jobs` |
+| Private résumés | `GET/POST /api/job-seeker/resumes`, selection/deletion under `/api/job-seeker/resumes`, authenticated file and application attachment downloads |
+| Employer profile/dashboard | `GET/PUT /api/employer/profile`, `GET /api/employer/stats`, `GET /api/employer/analytics` |
+| Employer jobs | `POST /api/jobs`, `PUT /api/jobs/{id}`, `PATCH /api/jobs/{id}/status`, `GET /api/employer/jobs` |
+| Applicant review | `GET /api/employer/jobs/{jobId}/applicants/page`, `GET /api/employer/applications/{applicationId}`, `PATCH /api/employer/applications/{applicationId}/status` |
+| Interviews | Candidate/employer list, detail, history and calendar routes under `/api/job-seeker/interviews` and `/api/employer/interviews`; proposals at `POST /api/employer/applications/{applicationId}/interviews` |
+| Private scorecards | `GET/PUT /api/employer/interviews/{interviewId}/scorecard`, `POST .../scorecard/finalize`, `GET .../scorecard/history` |
+| Notifications | `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/{id}/read` |
+| Admin | `GET /api/admin/stats`, `GET /api/admin/users/page`, `POST/DELETE /api/admin/users/{id}/ban`, `GET /api/admin/applications/page`, `DELETE /api/admin/applications/{id}`, `PATCH /api/admin/jobs/{id}/close` |
+
+This is a route overview, not a complete schema. Prefer paginated endpoints; legacy list routes remain for compatibility. JSON responses use `ApiResponse<T>`; PDF and calendar downloads return file content. See [the contract index](contracts/README.md) for payloads, ownership rules and lifecycle operations, or inspect the running API at `/api-docs`.
 
 ## Docker
 
@@ -408,9 +449,13 @@ npm.cmd run test:coverage
 
 Database integration tests are opt-in locally. Use an isolated `jobsdb_test` database and the environment variables documented in [Hiring workflows](contracts/HIRING_WORKFLOWS.md#verification). The GitHub Actions workflow runs the backend suite and coverage gate against PostgreSQL 17, frontend tests/build, Playwright browser tests, three Compose configuration checks, and production-container smoke tests including pgAdmin and persistence after recreation. See [Testing and coverage](contracts/TESTING.md) for commands, viewport scope, database safeguards, and report locations.
 
-Current boundaries: submitted résumé/avatar URLs are preserved, but the linked files are not archived; legacy unpaged APIs remain available for compatibility. Access/refresh tokens retain the existing localStorage transport. See the contract for migration and session details.
+Current boundaries: submitted external résumé/avatar URLs are preserved, but their linked bytes are not archived. Private uploaded PDF versions are retained separately for submitted applications. Legacy unpaged APIs remain available for compatibility. Access/refresh tokens retain the existing localStorage transport. See the contracts for migration and session details.
 
-### Interview scheduling
+## Feature Contracts
+
+The linked release and QA reports describe their dated runs. Their recorded results do not establish the state of a currently running stack or a new checkout.
+
+### Interview Scheduling and Lifecycle
 
 Employers can propose up to three interview slots from applicant review. Candidates accept a time or decline; both sides can cancel, and employers can reschedule with fresh candidate confirmation. Interview pages show upcoming/history views and confirmed meetings can be downloaded as calendar files. Confirmed overlaps are checked transactionally. See [Interview scheduling](contracts/INTERVIEW_SCHEDULING.md) for API contracts, timezone behavior, migration details and verification.
 

@@ -9,6 +9,8 @@ This repository is a full-stack JobsDB clone monorepo. Keep the root clean and p
 - `contracts/` - shared API contract notes, request/response examples, and future generated clients.
 - `docker-compose.yml` - production-like local stack.
 - `docker-compose.dev.yml` - hot-reload development overrides.
+- `docker-compose.verify.yml` - isolated production-container verification overrides.
+- `.github/workflows/verify.yml` - backend, frontend, browser and container checks.
 - `.env.example` - safe template for local environment variables.
 - `README.md` - viewer-facing project guide.
 
@@ -125,6 +127,8 @@ Feature areas:
 - `features/employer/scorecard/` - private interview feedback, draft/final workflow and revision history.
 - `features/employer/analytics/` - date-filtered hiring aggregates and incomplete-history explanations.
 - `features/employer/` - dashboard, post job, manage jobs, applicants, and company settings.
+- `features/interviews/` - shared candidate/employer interview UI, mounted by each role's routes; scheduling, outcomes, calendar downloads and revision history.
+- `features/notifications/` - authenticated private inbox; session-scoped state and badge live in `core/notifications/`.
 - `features/admin/` - dashboard, users and bans, application moderation.
 
 Angular rules:
@@ -247,11 +251,7 @@ Do not run `docker compose down -v` unless the user explicitly accepts deleting 
 
 ## Git Notes
 
-The documented integration branch is:
-
-```text
-fullstack_merge
-```
+The default branch for pull requests is `master`. `fullstack_merge` is a historical integration branch that has already been merged into `master`; feature work happens on topic branches.
 
 Always inspect the live checkout with `git status --short --branch`; it can differ from the integration branch. Do not switch branches or discard local edits implicitly.
 
@@ -287,11 +287,14 @@ cd frontend
 npm.cmd run build
 ```
 
+Frontend unit/coverage checks use `npm.cmd test -- --watch=false` and `npm.cmd run test:coverage`. Playwright uses `npm.cmd run test:e2e` (or `test:e2e:chromium`); it starts isolated servers on ports 8085 and 4207 and requires `jobsdb_test`. See `contracts/TESTING.md` for setup and coverage gates.
+
 For Docker Compose changes:
 
 ```powershell
 docker compose config
 docker compose -f docker-compose.yml -f docker-compose.dev.yml config
+docker compose -p jobsdb-verification -f docker-compose.yml -f docker-compose.verify.yml config
 ```
 
 Use narrower checks when a change is small, but always report what was and was not verified.
