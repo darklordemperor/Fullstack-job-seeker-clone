@@ -1,6 +1,6 @@
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, effect, inject } from '@angular/core';
+import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Meta, Title } from '@angular/platform-browser';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -55,7 +55,19 @@ interface DetailState { job: Job | null; loading: boolean; error: string }
             <h1 class="mt-3 text-3xl font-bold">{{ job.title }}</h1><p class="mt-3 text-sm text-slate-600">{{ job.location }}</p>
             <p class="mt-2 text-sm text-slate-600">{{ label(job.employmentType) }} · {{ label(job.workMode) }}</p>
             <p class="mt-2 text-sm font-semibold">{{ { min: job.salaryMin, max: job.salaryMax, currency: job.salaryCurrency ?? 'THB' } | salaryRange }}</p></header>
-          <section class="p-7"><app-job-actions [jobId]="job.id" /><h2 class="mt-8 text-lg font-bold">{{ ('About this opportunity' | t) }}</h2>
+          <section class="p-7">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <app-job-actions [jobId]="job.id" />
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" class="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" (click)="copyLink()">
+                  {{ copied() ? language.text('Link copied!', 'คัดลอกลิงก์แล้ว!') : language.text('Copy link', 'คัดลอกลิงก์') }}
+                </button>
+                <button type="button" class="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" (click)="printPage()">
+                  {{ language.text('Print', 'พิมพ์') }}
+                </button>
+              </div>
+            </div>
+            <h2 class="mt-8 text-lg font-bold">{{ ('About this opportunity' | t) }}</h2>
             <p class="mt-4 whitespace-pre-line text-sm leading-7 text-slate-700">{{ job.description }}</p></section>
         </article>
       }
@@ -64,12 +76,13 @@ interface DetailState { job: Job | null; loading: boolean; error: string }
 export class JobDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly jobs = inject(JOB_REPOSITORY);
-  private readonly language=inject(LanguageService);
+  protected readonly language=inject(LanguageService);
   private readonly recentJobs = inject(RecentlyViewedJobsService);
   private readonly titleService = inject(Title);
   private readonly metaService = inject(Meta);
   private readonly doc = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly copied = signal(false);
   protected label(value:string|null|undefined):string{return jobAttributeLabel(value,this.language);}
   protected readonly retry = new Subject<void>();
   protected readonly state = toSignal(this.route.paramMap.pipe(
@@ -128,5 +141,21 @@ export class JobDetailComponent {
       this.doc.head.appendChild(script);
     }
     script.textContent = JSON.stringify(ld);
+  }
+
+  protected async copyLink(): Promise<void> {
+    const url = this.doc.defaultView?.location?.href ?? '';
+    if (!url) return;
+    try {
+      await this.doc.defaultView?.navigator?.clipboard?.writeText(url);
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 2500);
+    } catch {
+      // ignore clipboard error in restricted contexts
+    }
+  }
+
+  protected printPage(): void {
+    this.doc.defaultView?.print?.();
   }
 }
