@@ -32,6 +32,14 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
         <div><p class="text-sm font-semibold text-blue-700">{{ ('Hiring workspace' | t) }}</p><h1 class="mt-1 text-3xl font-bold">{{ ('Applicants' | t) }}</h1>
           <p class="mt-2 text-sm text-slate-600">{{ (total() | localNumber) }} {{ ('matching applications' | t) }}</p></div>
         <div class="flex flex-wrap items-end gap-3">
+          <div class="inline-flex overflow-hidden rounded-md border border-slate-300 bg-white text-xs font-bold">
+            <button type="button" class="px-3 py-2.5" [class.bg-blue-700]="viewMode() === 'list'" [class.text-white]="viewMode() === 'list'" (click)="viewMode.set('list')">
+              {{ language.text('List', 'รายการ') }}
+            </button>
+            <button type="button" class="px-3 py-2.5" [class.bg-blue-700]="viewMode() === 'kanban'" [class.text-white]="viewMode() === 'kanban'" (click)="viewMode.set('kanban')">
+              {{ language.text('Kanban', 'บอร์ด') }}
+            </button>
+          </div>
           <button type="button" class="min-h-11 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-600" (click)="exportCsv()">
             {{ language.text('Export CSV', 'ส่งออก CSV') }}
           </button>
@@ -81,6 +89,33 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
         <p role="status" class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800">{{ bulkSummary() }}</p>
       }
       @if (error()) { <div role="alert" class="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">{{ (error() | systemMessage) }} <button class="ml-3 underline" (click)="load(page())">{{ ('Retry' | t) }}</button></div> }
+      @if (viewMode() === 'kanban' && !loading()) {
+        <section class="mt-6 grid gap-4 md:grid-cols-3 xl:grid-cols-5" [attr.aria-label]="language.text('Applicant pipeline board', 'บอร์ดสถานะผู้สมัคร')">
+          @for (stage of kanbanStages; track stage) {
+            <div class="card-surface flex flex-col bg-slate-50/70 p-3">
+              <header class="mb-3 flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                <h2 class="text-xs font-bold uppercase tracking-wide text-slate-700">{{ stage | t }}</h2>
+                <span class="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-900">{{ kanbanColumn(stage).length | localNumber }}</span>
+              </header>
+              <div class="space-y-2.5">
+                @for (applicant of kanbanColumn(stage); track applicant.id) {
+                  <button type="button" class="w-full rounded-lg border border-slate-200 bg-white p-3 text-left shadow-xs transition hover:border-blue-600"
+                    [class.ring-2]="detail()?.application?.id === applicant.id"
+                    [class.ring-blue-600]="detail()?.application?.id === applicant.id"
+                    (click)="openFromKanban(applicant.id)">
+                    <p class="truncate text-sm font-bold text-slate-900">{{ applicant.applicantName || (('Applicant' | t)) }}</p>
+                    <p class="mt-0.5 truncate text-xs text-slate-500">{{ applicant.applicantEmail }}</p>
+                    <p class="mt-2 text-[11px] text-slate-400">{{ applicant.appliedAt | localDate:'mediumDate' }}</p>
+                  </button>
+                } @empty {
+                  <p class="py-4 text-center text-xs text-slate-400">{{ language.text('Empty', 'ไม่มีรายการ') }}</p>
+                }
+              </div>
+            </div>
+          }
+        </section>
+      }
+      @if (viewMode() === 'list') {
       <section class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(280px,1fr)_minmax(0,1.4fr)]" [attr.aria-busy]="loading()">
         <div class="space-y-3">
           @if (loading()) {
@@ -188,6 +223,7 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
           } @else { <h2 class="font-bold">{{ ('Select an applicant' | t) }}</h2><p class="mt-2 text-sm text-slate-500">{{ ('Review their submitted profile and move them through your hiring process.' | t) }}</p> }
         </aside>
       </section>
+      }
     </main>`,
 })
 export class ApplicantsComponent implements OnInit {
@@ -229,6 +265,8 @@ export class ApplicantsComponent implements OnInit {
   protected readonly reason = signal('');
   protected readonly nextStatuses = nextApplicationStatuses;
   protected readonly selectedIds = signal<Set<string>>(new Set());
+  protected readonly viewMode = signal<'list' | 'kanban'>('list');
+  protected readonly kanbanStages: ApplicationStatus[] = ['SUBMITTED', 'REVIEWING', 'HIRED', 'REJECTED', 'WITHDRAWN'];
   protected readonly bulkStatus = signal<ApplicationStatus>('REVIEWING');
   protected readonly bulkReason = signal('');
   protected readonly bulkSummary = signal('');
@@ -266,6 +304,13 @@ export class ApplicantsComponent implements OnInit {
   }
   protected load(page: number): Promise<void> { return this.store.load(this.jobId, page); }
   protected review(id: string): Promise<void> { this.clearForm(); return this.store.review(id); }
+  protected kanbanColumn(stage: ApplicationStatus) {
+    return this.visibleApplicants().filter((a) => a.status === stage);
+  }
+  protected openFromKanban(id: string): void {
+    this.viewMode.set('list');
+    void this.review(id);
+  }
   protected toggleSelect(id: string): void {
     const next = new Set(this.selectedIds());
     if (next.has(id)) next.delete(id); else next.add(id);
