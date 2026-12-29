@@ -10,7 +10,7 @@ import { catchError, firstValueFrom, map, of, startWith, switchMap, Subject } fr
 import { JOB_REPORT_REPOSITORY, JOB_REPOSITORY } from '../../../core/di/repository.tokens';
 import { SessionService } from '../../../core/auth/session.service';
 import { JobReportReason } from '../../../domain/repositories/job-report.repository.port';
-import { SalaryInsights } from '../../../domain/repositories/job.repository.port';
+import { SalaryInsights, SimilarJobSummary } from '../../../domain/repositories/job.repository.port';
 import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
 import { Job } from '../../../domain/job.model';
 import { SalaryRangePipe } from '../../../shared/pipes/salary-range.pipe';
@@ -137,6 +137,21 @@ interface DetailState { job: Job | null; loading: boolean; error: string }
             }
           </section>
         </article>
+        @if (similarJobs().length > 0) {
+          <section class="mt-8" [attr.aria-label]="language.text('Similar jobs', 'งานที่ใกล้เคียงกัน')">
+            <h2 class="text-lg font-bold text-slate-900">{{ language.text('Similar jobs you may like', 'งานที่ใกล้เคียงกันที่คุณอาจสนใจ') }}</h2>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+              @for (sim of similarJobs(); track sim.id) {
+                <a [routerLink]="['/jobs', sim.id]" class="card-surface block p-5 transition hover:border-blue-600 hover:shadow-md">
+                  <p class="text-xs font-semibold text-blue-800">{{ sim.companyName }}</p>
+                  <h3 class="mt-1 font-bold text-slate-900">{{ sim.title }}</h3>
+                  <p class="mt-1 text-xs text-slate-600">{{ sim.location }} · {{ label(sim.employmentType) }} · {{ label(sim.workMode) }}</p>
+                  <p class="mt-2 text-xs font-semibold text-slate-800">{{ { min: sim.salaryMin, max: sim.salaryMax, currency: sim.salaryCurrency ?? 'THB' } | salaryRange }}</p>
+                </a>
+              }
+            </div>
+          </section>
+        }
       }
     </main>`,
 })
@@ -159,6 +174,7 @@ export class JobDetailComponent {
   protected readonly reportMessage = signal('');
   protected readonly reportError = signal('');
   protected readonly salaryInsights = signal<SalaryInsights | null>(null);
+  protected readonly similarJobs = signal<SimilarJobSummary[]>([]);
   protected label(value:string|null|undefined):string{return jobAttributeLabel(value,this.language);}
   protected readonly retry = new Subject<void>();
   protected readonly state = toSignal(this.route.paramMap.pipe(
@@ -186,6 +202,7 @@ export class JobDetailComponent {
       this.recentJobs.record({ id: job.id, title: job.title, companyName: job.companyName ?? '', location: job.location ?? '' });
       this.setJsonLd(job);
       void this.loadSalaryInsights(job.id);
+      void this.loadSimilarJobs(job.id);
     });
     this.destroyRef.onDestroy(() => {
       this.doc.getElementById('job-posting-jsonld')?.remove();
@@ -242,6 +259,15 @@ export class JobDetailComponent {
       this.salaryInsights.set(await firstValueFrom(this.jobs.salaryInsights(jobId)));
     } catch {
       this.salaryInsights.set(null);
+    }
+  }
+
+  private async loadSimilarJobs(jobId: string): Promise<void> {
+    if (!this.jobs.similarJobs) return;
+    try {
+      this.similarJobs.set(await firstValueFrom(this.jobs.similarJobs(jobId, 4)));
+    } catch {
+      this.similarJobs.set([]);
     }
   }
 
