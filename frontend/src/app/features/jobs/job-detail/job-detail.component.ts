@@ -7,7 +7,7 @@ import { Meta, Title } from '@angular/platform-browser';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, firstValueFrom, map, of, startWith, switchMap, Subject } from 'rxjs';
-import { JOB_REPORT_REPOSITORY, JOB_REPOSITORY } from '../../../core/di/repository.tokens';
+import { JOB_REPORT_REPOSITORY, JOB_REPOSITORY, JOB_SEEKER_REPOSITORY } from '../../../core/di/repository.tokens';
 import { SessionService } from '../../../core/auth/session.service';
 import { JobReportReason } from '../../../domain/repositories/job-report.repository.port';
 import { SalaryInsights, SimilarJobSummary } from '../../../domain/repositories/job.repository.port';
@@ -108,6 +108,26 @@ interface DetailState { job: Job | null; loading: boolean; error: string }
             }
             <h2 class="mt-8 text-lg font-bold">{{ ('About this opportunity' | t) }}</h2>
             <p class="mt-4 whitespace-pre-line text-sm leading-7 text-slate-700">{{ job.description }}</p>
+            @if (skillMatch(); as match) {
+              <section class="mt-6 rounded-xl border border-emerald-200 bg-emerald-50/50 p-5" [attr.aria-label]="language.text('Skill match breakdown', 'การเทียบทักษะของคุณกับงานนี้')">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h2 class="text-sm font-bold text-emerald-950">{{ language.text('Your profile skill match', 'ความเข้ากันของทักษะในโปรไฟล์คุณ') }}</h2>
+                  <span class="rounded-full bg-emerald-700 px-3 py-0.5 text-xs font-bold text-white">{{ match.matched.length }} / {{ match.total }}</span>
+                </div>
+                @if (match.matched.length) {
+                  <div class="mt-3 flex flex-wrap gap-2">
+                    @for (skill of match.matched; track skill) {
+                      <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">✓ {{ skill }}</span>
+                    }
+                  </div>
+                } @else {
+                  <p class="mt-2 text-xs text-slate-600">{{ language.text('None of your listed profile skills appear verbatim in this job description yet.', 'ยังไม่พบชื่อทักษะจากโปรไฟล์ของคุณในรายละเอียดงานนี้โดยตรง') }}</p>
+                }
+                <a routerLink="/job-seeker/profile" class="mt-3 inline-block text-xs font-semibold text-blue-800 underline">
+                  {{ language.text('Update my skills →', 'อัปเดตทักษะในโปรไฟล์ →') }}
+                </a>
+              </section>
+            }
             @if (salaryInsights(); as insight) {
               @if (insight.sampleSize > 0 && insight.marketAverage !== null) {
                 <section class="mt-8 rounded-xl border border-blue-100 bg-blue-50/50 p-5" [attr.aria-label]="language.text('Market salary benchmark', 'เปรียบเทียบเงินเดือนตลาด')">
@@ -159,6 +179,7 @@ export class JobDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly jobs = inject(JOB_REPOSITORY);
   private readonly jobReports = inject(JOB_REPORT_REPOSITORY, { optional: true });
+  private readonly seekerRepo = inject(JOB_SEEKER_REPOSITORY, { optional: true });
   private readonly session = inject(SessionService, { optional: true });
   protected readonly language=inject(LanguageService);
   private readonly recentJobs = inject(RecentlyViewedJobsService);
@@ -175,6 +196,7 @@ export class JobDetailComponent {
   protected readonly reportError = signal('');
   protected readonly salaryInsights = signal<SalaryInsights | null>(null);
   protected readonly similarJobs = signal<SimilarJobSummary[]>([]);
+  protected readonly skillMatch = signal<{ matched: string[]; total: number } | null>(null);
   protected label(value:string|null|undefined):string{return jobAttributeLabel(value,this.language);}
   protected readonly retry = new Subject<void>();
   protected readonly state = toSignal(this.route.paramMap.pipe(
@@ -203,6 +225,7 @@ export class JobDetailComponent {
       this.setJsonLd(job);
       void this.loadSalaryInsights(job.id);
       void this.loadSimilarJobs(job.id);
+      void this.loadSkillMatch(job);
     });
     this.destroyRef.onDestroy(() => {
       this.doc.getElementById('job-posting-jsonld')?.remove();
@@ -268,6 +291,27 @@ export class JobDetailComponent {
       this.similarJobs.set(await firstValueFrom(this.jobs.similarJobs(jobId, 4)));
     } catch {
       this.similarJobs.set([]);
+    }
+  }
+
+  private async loadSkillMatch(job: Job): Promise<void> {
+    const user = typeof this.session?.current === 'function' ? this.session.current() : null;
+    if (!user || user.role !== 'JOB_SEEKER' || !this.seekerRepo?.profile) {
+      this.skillMatch.set(null);
+      return;
+    }
+    try {
+      const profile = await firstValueFrom(this.seekerRepo.profile());
+      const names = (profile?.skills ?? []).map((s) => s.name?.trim()).filter((n): n is string => !!n);
+      if (!names.length) {
+        this.skillMatch.set(null);
+        return;
+      }
+      const haystack = `${job.title} ${job.description ?? ''}`.toLowerCase();
+      const matched = names.filter((n) => haystack.includes(n.toLowerCase()));
+      this.skillMatch.set({ matched, total: names.length });
+    } catch {
+      this.skillMatch.set(null);
     }
   }
 
