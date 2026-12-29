@@ -13,12 +13,13 @@ import { PaginationComponent } from '../../../shared/ui/pagination/pagination.co
 import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 import { ApplicantsStore } from './applicants.store';
 import { ApplicationOffersPanelComponent } from './application-offers-panel.component';
+import { EmployerScreeningAnswersComponent } from './employer-screening-answers.component';
 import { nextApplicationStatuses } from '../../../domain/application-transitions';
 
 @Component({
   selector: 'app-applicants', standalone: true,
   providers: [ApplicantsStore],
-  imports: [SystemMessagePipe,TranslatePipe,LocaleNumberPipe,LocaleDatePipe,PaginationComponent, FormsModule, RouterLink, ResumeDownloadComponent, SkeletonComponent, ApplicationOffersPanelComponent],
+  imports: [SystemMessagePipe,TranslatePipe,LocaleNumberPipe,LocaleDatePipe,PaginationComponent, FormsModule, RouterLink, ResumeDownloadComponent, SkeletonComponent, ApplicationOffersPanelComponent, EmployerScreeningAnswersComponent],
   template: `
     <main class="shell py-8">
       <a routerLink="/employer/manage-jobs" class="text-sm font-semibold text-blue-800">{{ ('← Manage jobs' | t) }}</a>
@@ -148,6 +149,7 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
               </form>
             }
             <app-application-offers-panel [applicationId]="current.application.id" [status]="current.application.status" />
+            <app-employer-screening-answers [applicationId]="current.application.id" />
           } @else { <h2 class="font-bold">{{ ('Select an applicant' | t) }}</h2><p class="mt-2 text-sm text-slate-500">{{ ('Review their submitted profile and move them through your hiring process.' | t) }}</p> }
         </aside>
       </section>
