@@ -96,7 +96,9 @@ backend/src/main/resources/
     |-- V23__applicant_tags_and_notes.sql
     |-- V24__candidate_portfolio_links.sql
     |-- V25__job_templates.sql
-    `-- V26__saved_job_notes.sql
+    |-- V26__saved_job_notes.sql
+    |-- V27__company_highlights.sql
+    `-- V28__notification_preferences.sql
 ```
 
 Private résumé bytes are stored in PostgreSQL through `ResumePort`; `/uploads/**` serves profile images only. Hiring analytics reads the existing schema and adds no migration.
