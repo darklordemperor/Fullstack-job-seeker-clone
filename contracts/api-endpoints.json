@@ -1,5 +1,5 @@
 {
-  "endpointCount": 153,
+  "endpointCount": 156,
   "endpoints": [
     {
       "method": "POST",
@@ -168,6 +168,11 @@
     },
     {
       "method": "GET",
+      "path": "/api/companies/{employerId}/highlights",
+      "controller": "CompanyHighlightsController"
+    },
+    {
+      "method": "GET",
       "path": "/api/companies/{id}",
       "controller": "CompanyController"
     },
@@ -270,6 +275,16 @@
       "method": "GET",
       "path": "/api/employer/candidates/{id}",
       "controller": "CandidateDiscoveryController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/employer/company/highlights",
+      "controller": "CompanyHighlightsController"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/employer/company/highlights",
+      "controller": "CompanyHighlightsController"
     },
     {
       "method": "GET",

@@ -1,7 +1,7 @@
 import { Injectable,inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { map } from 'rxjs';
-import { CompanyRepositoryPort } from '../domain/repositories/company.repository.port';
+import { CompanyHighlights, CompanyRepositoryPort } from '../domain/repositories/company.repository.port';
 import { CompanyCard,PublicCompany,CompanyFollow,FollowedCompany } from '../domain/company.model';
 import { Job } from '../domain/job.model';
 import { PagedResponse } from '../domain/page.model';
@@ -12,6 +12,7 @@ export class CompanyRepository implements CompanyRepositoryPort {
   private readonly http=inject(HttpClient);private readonly api=environment.apiUrl;
   directory(q:string,page:number){return this.http.get<ApiResponse<PagedResponse<CompanyCard>>>(`${this.api}/companies`,{params:{q,page,size:12}}).pipe(map(value=>value.data));}
   profile(id:string){return this.http.get<ApiResponse<PublicCompany>>(`${this.api}/companies/${encodeURIComponent(id)}`).pipe(map(value=>value.data));}
+  highlights(id:string){return this.http.get<ApiResponse<CompanyHighlights>>(`${this.api}/companies/${encodeURIComponent(id)}/highlights`).pipe(map(value=>value.data));}
   jobs(id:string,page:number){return this.http.get<ApiResponse<PagedResponse<Job>>>(`${this.api}/companies/${encodeURIComponent(id)}/jobs`,{params:{page,size:8}}).pipe(map(value=>value.data));}
   state(id:string){return this.http.get<ApiResponse<CompanyFollow>>(`${this.api}/job-seeker/companies/${encodeURIComponent(id)}/follow`).pipe(map(value=>value.data));}
   follow(id:string,alertsEnabled:boolean){return this.http.put<ApiResponse<CompanyFollow>>(`${this.api}/job-seeker/companies/${encodeURIComponent(id)}/follow`,{alertsEnabled}).pipe(map(value=>value.data));}

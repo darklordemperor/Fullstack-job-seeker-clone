@@ -1,12 +1,14 @@
 import { SystemMessagePipe } from '../../core/i18n/system-message.pipe';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { LocaleNumberPipe } from '../../core/i18n/locale-number.pipe';
-import { ChangeDetectionStrategy,Component,effect,inject,linkedSignal,untracked } from '@angular/core';
+import { ChangeDetectionStrategy,Component,effect,inject,linkedSignal,signal,untracked } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute,Router,RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { combineLatest } from 'rxjs';
+import { combineLatest, firstValueFrom } from 'rxjs';
+import { COMPANY_REPOSITORY } from '../../core/di/repository.tokens';
+import { CompanyHighlights } from '../../domain/repositories/company.repository.port';
 import { CompanyStore } from './company.store';
 import { AuthStore } from '../../core/auth/auth.store';
 import { LanguageService } from '../../core/i18n/language.service';
@@ -53,6 +55,24 @@ import { jobAttributeLabel } from '../../shared/ui/job-arrangement-fields.compon
         <p class="mt-3 text-sm">{{ (company.activeJobs | localNumber) }} {{ language.text('active jobs','งานที่เปิดรับ') }}</p>
         @if(company.website){<a [href]="company.website" target="_blank" rel="noopener noreferrer" class="mt-4 inline-flex min-h-11 items-center break-all font-semibold text-blue-800 underline">{{ language.text('Company website','เว็บไซต์บริษัท') }}</a>}
         @if(company.description){<p class="mt-5 whitespace-pre-line break-words text-sm leading-7 text-slate-700">{{ company.description }}</p>}
+        @if(highlights(); as h){
+          @if(h.industry || h.companySize || h.foundedYear || h.benefits.length){
+            <div class="mt-5 border-t border-slate-100 pt-4 text-xs text-slate-600">
+              <div class="flex flex-wrap gap-4">
+                @if(h.industry){ <span><strong>{{ language.text('Industry:', 'อุตสาหกรรม:') }}</strong> {{ h.industry }}</span> }
+                @if(h.companySize){ <span><strong>{{ language.text('Size:', 'ขนาดบริษัท:') }}</strong> {{ h.companySize }}</span> }
+                @if(h.foundedYear){ <span><strong>{{ language.text('Founded:', 'ก่อตั้งปี:') }}</strong> {{ h.foundedYear }}</span> }
+              </div>
+              @if(h.benefits.length){
+                <div class="mt-3 flex flex-wrap gap-2">
+                  @for(b of h.benefits; track b){
+                    <span class="rounded-full bg-emerald-50 px-3 py-1 font-semibold text-emerald-800">{{ b }}</span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        }
       </section>
       <section class="card-surface mt-5 p-6" [attr.aria-label]="language.text('Company following','การติดตามบริษัท')">
         @if(auth.isJobSeeker()){
@@ -81,6 +101,8 @@ import { jobAttributeLabel } from '../../shared/ui/job-arrangement-fields.compon
 })
 export class CompanyComponent {
   protected readonly store=inject(CompanyStore);protected readonly auth=inject(AuthStore);protected readonly language=inject(LanguageService);
+  private readonly companyRepo = inject(COMPANY_REPOSITORY, { optional: true });
+  protected readonly highlights = signal<CompanyHighlights | null>(null);
   private readonly route=inject(ActivatedRoute);private readonly router=inject(Router);
   private readonly titleService = inject(Title);
   private readonly metaService = inject(Meta);
@@ -91,6 +113,9 @@ export class CompanyComponent {
     effect(()=>{
       const company = this.store.profile();
       if (!company) return;
+      if (this.companyRepo?.highlights) {
+        void firstValueFrom(this.companyRepo.highlights(company.id)).then(h => this.highlights.set(h)).catch(() => this.highlights.set(null));
+      }
       const fullTitle = `${company.companyName} — JobsDB`;
       const desc = (company.description ?? `${company.companyName} (${company.activeJobs} active jobs)`).slice(0, 160);
       this.titleService.setTitle(fullTitle);
