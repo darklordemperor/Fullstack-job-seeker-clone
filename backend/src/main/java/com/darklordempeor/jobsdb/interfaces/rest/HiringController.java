@@ -1,15 +1,22 @@
 package com.darklordempeor.jobsdb.interfaces.rest;
 
+import com.darklordempeor.jobsdb.application.model.BulkHiringModels;
 import com.darklordempeor.jobsdb.application.model.HiringModels.*;
 import com.darklordempeor.jobsdb.application.usecase.employer.HiringUseCase;
 import com.darklordempeor.jobsdb.domain.model.ApplicationStatus;
 import com.darklordempeor.jobsdb.interfaces.dto.request.ApplicationStatusRequest;
+import com.darklordempeor.jobsdb.interfaces.dto.request.BulkApplicationStatusRequest;
 import com.darklordempeor.jobsdb.interfaces.dto.request.SettingsRequest;
 import com.darklordempeor.jobsdb.interfaces.dto.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
@@ -51,6 +58,31 @@ public class HiringController {
     @Operation(summary="Move an application through the hiring pipeline", description="SUBMITTED → REVIEWING or REJECTED; REVIEWING → HIRED or REJECTED. Stale or terminal transitions return 409. Internal reason is mandatory.")
     public ApiResponse<ApplicationView> transition(Principal principal, @PathVariable UUID applicationId, @Valid @RequestBody ApplicationStatusRequest request) {
         return ApiResponse.success(hiring.transition(id(principal), applicationId, request.expectedStatus(), request.status(), request.reason()), "Application status updated");
+    }
+    @PostMapping("/api/employer/jobs/{jobId}/applicants/bulk-status")
+    @Operation(summary="Bulk update applicant statuses for an owned job", description="Applies status transitions to up to 50 selected applications, reporting per-item conflicts without aborting valid transitions.")
+    public ApiResponse<BulkHiringModels.BulkTransitionResult> bulkTransition(
+            Principal principal,
+            @PathVariable UUID jobId,
+            @Valid @RequestBody BulkApplicationStatusRequest request) {
+        var command = new BulkHiringModels.BulkTransitionCommand(
+                request.items().stream().map(i -> new BulkHiringModels.BulkItem(i.applicationId(), i.expectedStatus())).toList(),
+                request.status(),
+                request.reason());
+        return ApiResponse.success(hiring.bulkTransition(id(principal), jobId, command), "Bulk applicant update completed");
+    }
+    @GetMapping(value = "/api/employer/jobs/{jobId}/applicants/export.csv", produces = "text/csv")
+    @Operation(summary="Export applicants for an owned job as RFC-4180 CSV")
+    public ResponseEntity<byte[]> exportApplicantsCsv(
+            Principal principal,
+            @PathVariable UUID jobId,
+            @RequestParam(required = false) ApplicationStatus status) {
+        String csv = hiring.exportApplicantsCsv(id(principal), jobId, status);
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"applicants-" + jobId + ".csv\"")
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .body(csv.getBytes(StandardCharsets.UTF_8));
     }
     @GetMapping("/api/applications/my/page")
     @Operation(summary="Job seeker's own applications", description="ROLE_JOB_SEEKER; page is zero-based and size is clamped to 1..50")

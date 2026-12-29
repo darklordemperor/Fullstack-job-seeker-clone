@@ -17,4 +17,6 @@ export interface EmployerRepositoryPort {
   applicants(jobId: string, page?: number, status?: string): Observable<PagedResponse<JobApplication>>;
   applicant(id: string): Observable<ApplicationDetail>;
   moveApplicant(id: string, expectedStatus: ApplicationStatus, status: ApplicationStatus, reason: string): Observable<JobApplication>;
+  bulkMoveApplicants?(jobId: string, items: { applicationId: string; expectedStatus: ApplicationStatus }[], status: ApplicationStatus, reason: string): Observable<{ updated: JobApplication[]; failed: { applicationId: string; reason: string }[] }>;
+  exportApplicantsCsv?(jobId: string, status?: string): Observable<Blob>;
 }

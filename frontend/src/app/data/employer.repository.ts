@@ -70,4 +70,16 @@ export class EmployerRepository implements EmployerRepositoryPort {
   moveApplicant(id: string, expectedStatus: ApplicationStatus, status: ApplicationStatus, reason: string): Observable<JobApplication> {
     return this.http.patch<ApiResponse<JobApplication>>(`${this.apiUrl}/employer/applications/${id}/status`, { expectedStatus, status, reason }).pipe(map(response => response.data));
   }
+  bulkMoveApplicants(jobId: string, items: { applicationId: string; expectedStatus: ApplicationStatus }[], status: ApplicationStatus, reason: string) {
+    return this.http.post<ApiResponse<{ updated: JobApplication[]; failed: { applicationId: string; reason: string }[] }>>(
+      `${this.apiUrl}/employer/jobs/${jobId}/applicants/bulk-status`,
+      { items, status, reason }
+    ).pipe(map(response => response.data));
+  }
+  exportApplicantsCsv(jobId: string, status = ''): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/employer/jobs/${jobId}/applicants/export.csv`, {
+      params: status ? { status } : {},
+      responseType: 'blob',
+    });
+  }
 }
