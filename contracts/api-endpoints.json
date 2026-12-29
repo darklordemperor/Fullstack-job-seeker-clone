@@ -1,6 +1,16 @@
 {
-  "endpointCount": 156,
+  "endpointCount": 158,
   "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/account/notification-preferences",
+      "controller": "NotificationPreferenceController"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/account/notification-preferences",
+      "controller": "NotificationPreferenceController"
+    },
     {
       "method": "POST",
       "path": "/api/account/password",

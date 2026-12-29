@@ -4,7 +4,11 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { NotificationTextPipe } from '../../core/i18n/notification-text.pipe';
 import { LocaleNumberPipe } from '../../core/i18n/locale-number.pipe';
 import { LocaleDatePipe } from '../../core/i18n/locale-date.pipe';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import { NOTIFICATION_REPOSITORY } from '../../core/di/repository.tokens';
+import { NotificationPreferences } from '../../domain/repositories/notification.repository.port';
 
 import { RouterLink } from '@angular/router';
 import { NotificationsStore } from '../../core/notifications/notifications.store';
@@ -13,13 +17,32 @@ import { SkeletonComponent } from '../../shared/ui/skeleton/skeleton.component';
 import { notificationTarget } from '../../domain/notification-target';
 
 @Component({
-  selector: 'app-notifications', standalone: true, imports: [NotificationTextPipe,SystemMessagePipe,TranslatePipe,LocaleNumberPipe,LocaleDatePipe,RouterLink, PaginationComponent, SkeletonComponent],
+  selector: 'app-notifications', standalone: true, imports: [NotificationTextPipe,SystemMessagePipe,TranslatePipe,LocaleNumberPipe,LocaleDatePipe,FormsModule,RouterLink, PaginationComponent, SkeletonComponent],
   template: `<main class="shell max-w-4xl py-8 sm:py-12">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div><p class="text-sm font-semibold text-blue-700">{{ ('Your workspace' | t) }}</p><h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950">{{ ('Notifications' | t) }}</h1>
       <p class="mt-3 max-w-xl text-sm leading-6 text-slate-600">{{ language.text('Stay up to date with job matches, applications and interviews. Open an update to see the latest details.','ติดตามงานที่ตรงเงื่อนไข ใบสมัคร และการสัมภาษณ์ เปิดรายการเพื่อดูข้อมูลล่าสุด') }}</p></div>
-      <button type="button" class="min-h-11 rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-blue-900 hover:bg-blue-50 disabled:opacity-50" [disabled]="store.loading() || !!store.busyId()" (click)="store.load(store.page())">{{ ('Refresh' | t) }}</button>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50" (click)="togglePrefs()">{{ language.text('Preferences', 'ตั้งค่าการแจ้งเตือน') }}</button>
+        <button type="button" class="min-h-11 rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-blue-900 hover:bg-blue-50 disabled:opacity-50" [disabled]="store.loading() || !!store.busyId()" (click)="store.load(store.page())">{{ ('Refresh' | t) }}</button>
+      </div>
     </div>
+    @if (showPrefs()) {
+      <section class="card-surface mt-5 p-5" [attr.aria-label]="language.text('Notification preferences', 'ตั้งค่าการแจ้งเตือน')">
+        <h2 class="text-sm font-bold">{{ language.text('Alert categories', 'ประเภทการแจ้งเตือน') }}</h2>
+        <div class="mt-3 grid gap-2 sm:grid-cols-2 text-sm">
+          <label class="flex items-center gap-2"><input type="checkbox" [ngModel]="prefs().applicationStatus" (ngModelChange)="patchPref('applicationStatus', $event)" /> {{ language.text('Application status updates', 'อัปเดตสถานะใบสมัคร') }}</label>
+          <label class="flex items-center gap-2"><input type="checkbox" [ngModel]="prefs().interview" (ngModelChange)="patchPref('interview', $event)" /> {{ language.text('Interview schedules & changes', 'นัดหมายและการเปลี่ยนแปลงการสัมภาษณ์') }}</label>
+          <label class="flex items-center gap-2"><input type="checkbox" [ngModel]="prefs().offer" (ngModelChange)="patchPref('offer', $event)" /> {{ language.text('Job offers', 'ข้อเสนอจ้างงาน') }}</label>
+          <label class="flex items-center gap-2"><input type="checkbox" [ngModel]="prefs().message" (ngModelChange)="patchPref('message', $event)" /> {{ language.text('Direct messages', 'ข้อความสนทนา') }}</label>
+          <label class="flex items-center gap-2"><input type="checkbox" [ngModel]="prefs().jobMatch" (ngModelChange)="patchPref('jobMatch', $event)" /> {{ language.text('Saved search & company job matches', 'งานใหม่ที่ตรงกับที่บันทึกหรือติดตาม') }}</label>
+        </div>
+        @if (prefsSaved()) { <p role="status" class="mt-3 text-xs font-semibold text-emerald-700">{{ language.text('Notification preferences saved.', 'บันทึกการตั้งค่าการแจ้งเตือนแล้ว') }}</p> }
+        <div class="mt-4 flex justify-end">
+          <button type="button" class="rounded-md bg-blue-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-50" [disabled]="prefsSaving()" (click)="savePrefs()">{{ language.text('Save preferences', 'บันทึกการตั้งค่า') }}</button>
+        </div>
+      </section>
+    }
     <section class="card-surface mt-7 overflow-hidden" [attr.aria-label]="('Notification inbox' | t)">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 p-4 sm:px-6">
         <div class="flex gap-2" role="group" [attr.aria-label]="('Notification filters' | t)">
@@ -76,5 +99,48 @@ export class NotificationsComponent implements OnInit {
   protected readonly language=inject(LanguageService);
   protected readonly target=notificationTarget;
   protected readonly store=inject(NotificationsStore);
+  private readonly repo = inject(NOTIFICATION_REPOSITORY, { optional: true });
+  protected readonly showPrefs = signal(false);
+  protected readonly prefsSaving = signal(false);
+  protected readonly prefsSaved = signal(false);
+  protected readonly prefs = signal<NotificationPreferences>({ applicationStatus: true, interview: true, offer: true, message: true, jobMatch: true });
+
   ngOnInit(): void { void this.store.load(0,false); }
+
+  protected async togglePrefs(): Promise<void> {
+    const opening = !this.showPrefs();
+    this.showPrefs.set(opening);
+    this.prefsSaved.set(false);
+    if (opening && this.repo?.getPreferences) {
+      try {
+        this.prefs.set(await firstValueFrom(this.repo.getPreferences()));
+      } catch {
+        // keep defaults
+      }
+    }
+  }
+
+  protected patchPref(key: keyof Omit<NotificationPreferences, 'updatedAt'>, value: boolean): void {
+    this.prefs.update(current => ({ ...current, [key]: value }));
+    this.prefsSaved.set(false);
+  }
+
+  protected async savePrefs(): Promise<void> {
+    if (!this.repo?.savePreferences || this.prefsSaving()) return;
+    this.prefsSaving.set(true);
+    this.prefsSaved.set(false);
+    try {
+      const p = this.prefs();
+      this.prefs.set(await firstValueFrom(this.repo.savePreferences({
+        applicationStatus: p.applicationStatus,
+        interview: p.interview,
+        offer: p.offer,
+        message: p.message,
+        jobMatch: p.jobMatch,
+      })));
+      this.prefsSaved.set(true);
+    } finally {
+      this.prefsSaving.set(false);
+    }
+  }
 }

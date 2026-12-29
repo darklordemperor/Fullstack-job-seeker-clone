@@ -5,7 +5,7 @@ import { environment } from '../../environments/environment';
 import { ApiResponse } from './dto/api-response';
 import { InboxNotification } from '../domain/notification.model';
 import { PagedResponse } from '../domain/page.model';
-import { NotificationRepositoryPort } from '../domain/repositories/notification.repository.port';
+import { NotificationPreferences, NotificationRepositoryPort } from '../domain/repositories/notification.repository.port';
 
 @Injectable({ providedIn: 'root' })
 export class NotificationRepository implements NotificationRepositoryPort {
@@ -23,5 +23,11 @@ export class NotificationRepository implements NotificationRepositoryPort {
   }
   markRead(id: string): Observable<InboxNotification> {
     return this.unwrap(this.http.patch<ApiResponse<InboxNotification>>(`${this.url}/${encodeURIComponent(id)}/read`, {}));
+  }
+  getPreferences(): Observable<NotificationPreferences> {
+    return this.unwrap(this.http.get<ApiResponse<NotificationPreferences>>(`${environment.apiUrl}/account/notification-preferences`));
+  }
+  savePreferences(prefs: Omit<NotificationPreferences, 'updatedAt'>): Observable<NotificationPreferences> {
+    return this.unwrap(this.http.put<ApiResponse<NotificationPreferences>>(`${environment.apiUrl}/account/notification-preferences`, prefs));
   }
 }

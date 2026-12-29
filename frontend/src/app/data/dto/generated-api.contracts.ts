@@ -6,6 +6,8 @@ export interface ApiEndpointContract {
 }
 
 export const API_ENDPOINTS: readonly ApiEndpointContract[] = [
+  { method: 'GET', path: '/api/account/notification-preferences', controller: 'NotificationPreferenceController' },
+  { method: 'PUT', path: '/api/account/notification-preferences', controller: 'NotificationPreferenceController' },
   { method: 'POST', path: '/api/account/password', controller: 'AccountSecurityController' },
   { method: 'GET', path: '/api/account/security', controller: 'AccountSecurityController' },
   { method: 'POST', path: '/api/account/sessions/revoke-all', controller: 'AccountSecurityController' },
