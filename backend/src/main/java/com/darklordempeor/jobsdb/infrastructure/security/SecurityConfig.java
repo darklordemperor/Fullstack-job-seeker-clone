@@ -23,6 +23,7 @@ public class SecurityConfig {
 			HttpSecurity http,
 			CorrelationIdFilter correlationIdFilter,
 			AuthRateLimitFilter authRateLimitFilter,
+			ApiWriteRateLimitFilter apiWriteRateLimitFilter,
 			JwtAuthFilter jwtAuthFilter) throws Exception {
 		return http
 				.csrf(AbstractHttpConfigurer::disable)
@@ -49,6 +50,7 @@ public class SecurityConfig {
 						.anyRequest().authenticated())
 				.addFilterBefore(correlationIdFilter, UsernamePasswordAuthenticationFilter.class)
 				.addFilterBefore(authRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
+				.addFilterBefore(apiWriteRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
 				.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
 				.build();
 	}

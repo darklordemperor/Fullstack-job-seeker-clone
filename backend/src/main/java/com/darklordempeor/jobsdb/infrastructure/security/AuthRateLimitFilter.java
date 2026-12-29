@@ -65,7 +65,11 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             return existing;
         });
 
-        if (counter.count.get() > maxRequests) {
+        int currentCount = counter.count.get();
+        response.setHeader("X-RateLimit-Limit", String.valueOf(maxRequests));
+        response.setHeader("X-RateLimit-Remaining", String.valueOf(Math.max(0, maxRequests - currentCount)));
+
+        if (currentCount > maxRequests) {
             long retryAfter = Math.max(1, windowSeconds - (nowEpochSecond - counter.windowStartEpochSecond));
             response.setStatus(429);
             response.setHeader("Retry-After", String.valueOf(retryAfter));
