@@ -17,7 +17,7 @@ function inspect(relative, source) {
       if (specifier.startsWith('@angular/') || specifier.startsWith('@ngrx/') || ['data', 'core', 'features', 'shared'].includes(target)) failures.push(`${relative} -> ${specifier}`);
       if (layer === 'domain' && target === 'application') failures.push(`${relative} -> ${specifier}`);
     }
-    if (target === 'data' && layer !== 'data' && relative !== 'core/di/repository.providers.ts') failures.push(`${relative} -> concrete data adapter ${specifier}`);
+    if (target === 'data' && layer !== 'data' && !/^core\/di\/.*\.providers\.ts$/.test(relative)) failures.push(`${relative} -> concrete data adapter ${specifier}`);
     if (layer === 'data' && ['core', 'features', 'application', 'shared'].includes(target)) failures.push(`${relative} -> ${specifier}`);
     if (layer !== 'data' && specifier === '@angular/common/http' && /\b(HttpClient|HttpBackend)\b/.test(node.getText(ast))) failures.push(`${relative} -> HTTP transport outside data`);
   };
