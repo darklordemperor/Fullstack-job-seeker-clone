@@ -26,6 +26,14 @@ export class ThemeService {
     }
   }
 
+  useSystemPreference(): void {
+    const prefersDark =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches;
+    this.setMode(prefersDark ? 'dark' : 'light');
+  }
+
   private restore(): ThemeMode {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
