@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { map, Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { EmployerTeamMember, EmployerTeamRole } from '../domain/employer-team.model';
+import { Job } from '../domain/job.model';
 import { EmployerTeamRepositoryPort } from '../domain/repositories/employer-team.repository.port';
 import { ApiResponse } from './dto/api-response';
 
@@ -17,6 +18,14 @@ export class EmployerTeamRepository implements EmployerTeamRepositoryPort {
 
   myPendingInvitations(): Observable<EmployerTeamMember[]> {
     return this.http.get<ApiResponse<EmployerTeamMember[]>>(`${this.api}/my-invitations`).pipe(map(r => r.data));
+  }
+
+  myWorkspaces(): Observable<EmployerTeamMember[]> {
+    return this.http.get<ApiResponse<EmployerTeamMember[]>>(`${this.api}/workspaces`).pipe(map(r => r.data));
+  }
+
+  workspaceJobs(ownerEmployerId: string): Observable<Job[]> {
+    return this.http.get<ApiResponse<Job[]>>(`${this.api}/workspaces/${encodeURIComponent(ownerEmployerId)}/jobs`).pipe(map(r => r.data));
   }
 
   inviteMember(email: string, role: Exclude<EmployerTeamRole, 'OWNER'>): Observable<EmployerTeamMember> {

@@ -88,6 +88,37 @@ import { EmployerTeamStore } from './team.store';
           </ul>
         }
       </section>
+
+      @if (store.workspaces().length) {
+        <section class="card-surface mt-6 p-6">
+          <h2 class="text-lg font-bold">{{ language.text('Shared company workspaces', 'พื้นที่ทำงานของบริษัทที่เข้าร่วม') }}</h2>
+          <p class="mt-1 text-xs text-slate-500">{{ language.text('Switch to a team workspace to inspect its active and draft jobs.', 'เลือกพื้นที่ทำงานของทีมเพื่อดูประกาศงานที่แชร์ร่วมกัน') }}</p>
+          <div class="mt-4 flex flex-wrap gap-2">
+            @for (ws of store.workspaces(); track ws.id) {
+              <button type="button" class="rounded-md border px-3 py-1.5 text-xs font-semibold"
+                [class]="store.activeWorkspaceId() === ws.ownerEmployerId ? 'border-blue-700 bg-blue-50 text-blue-900' : 'border-slate-300 text-slate-700'"
+                (click)="store.selectWorkspace(ws.ownerEmployerId)">
+                {{ ws.role }} · {{ ws.ownerEmployerId.slice(0, 8) }}
+              </button>
+            }
+          </div>
+          @if (store.activeWorkspaceId()) {
+            <ul class="mt-4 divide-y text-sm">
+              @for (job of store.workspaceJobs(); track job.id) {
+                <li class="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <div>
+                    <p class="font-semibold">{{ job.title }}</p>
+                    <p class="text-xs text-slate-500">{{ job.status }} · {{ job.location || '—' }}</p>
+                  </div>
+                  <a [routerLink]="['/jobs', job.id]" class="text-xs font-semibold text-blue-800 underline">{{ language.text('View', 'ดูงาน') }}</a>
+                </li>
+              } @empty {
+                <li class="py-3 text-xs text-slate-500">{{ language.text('No jobs found in this workspace.', 'ยังไม่มีประกาศงานในพื้นที่ทำงานนี้') }}</li>
+              }
+            </ul>
+          }
+        </section>
+      }
     </main>
   `,
 })

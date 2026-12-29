@@ -3,10 +3,14 @@ import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { firstValueFrom } from 'rxjs';
 import { EMPLOYER_TEAM_REPOSITORY } from '../../../core/di/repository.tokens';
 import { EmployerTeamMember, EmployerTeamRole } from '../../../domain/employer-team.model';
+import { Job } from '../../../domain/job.model';
 
 interface TeamState {
   members: EmployerTeamMember[];
   invitations: EmployerTeamMember[];
+  workspaces: EmployerTeamMember[];
+  activeWorkspaceId: string | null;
+  workspaceJobs: Job[];
   loading: boolean;
   saving: boolean;
   error: string;
@@ -14,20 +18,41 @@ interface TeamState {
 }
 
 export const EmployerTeamStore = signalStore(
-  withState<TeamState>({ members: [], invitations: [], loading: false, saving: false, error: '', notice: '' }),
+  withState<TeamState>({
+    members: [],
+    invitations: [],
+    workspaces: [],
+    activeWorkspaceId: null,
+    workspaceJobs: [],
+    loading: false,
+    saving: false,
+    error: '',
+    notice: '',
+  }),
   withMethods((store, repo = inject(EMPLOYER_TEAM_REPOSITORY)) => ({
     async load(): Promise<void> {
       patchState(store, { loading: true, error: '' });
       try {
-        const [members, invitations] = await Promise.all([
+        const [members, invitations, workspaces] = await Promise.all([
           firstValueFrom(repo.listMembers()),
           repo.myPendingInvitations ? firstValueFrom(repo.myPendingInvitations()).catch(() => []) : Promise.resolve([]),
+          repo.myWorkspaces ? firstValueFrom(repo.myWorkspaces()).catch(() => []) : Promise.resolve([]),
         ]);
-        patchState(store, { members, invitations });
+        patchState(store, { members, invitations, workspaces });
       } catch (err) {
         patchState(store, { error: err instanceof Error ? err.message : 'Unable to load team members.' });
       } finally {
         patchState(store, { loading: false });
+      }
+    },
+    async selectWorkspace(ownerEmployerId: string): Promise<void> {
+      if (!repo.workspaceJobs) return;
+      patchState(store, { activeWorkspaceId: ownerEmployerId, error: '' });
+      try {
+        const jobs = await firstValueFrom(repo.workspaceJobs(ownerEmployerId));
+        patchState(store, { workspaceJobs: jobs });
+      } catch (err) {
+        patchState(store, { error: err instanceof Error ? err.message : 'Unable to load shared workspace jobs.' });
       }
     },
     async accept(memberId: string): Promise<void> {

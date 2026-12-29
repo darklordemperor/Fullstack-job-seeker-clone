@@ -38,6 +38,14 @@ public class JdbcEmployerTeamAdapter implements EmployerTeamPort {
     }
 
     @Override
+    public List<EmployerTeamMember> listActiveWorkspacesForUser(UUID memberUserId) {
+        return jdbc.query(
+                "select * from employer_team_members where member_user_id = ? and status = 'ACTIVE' order by accepted_at desc, id desc",
+                (rs, rowNum) -> mapRow(rs),
+                memberUserId);
+    }
+
+    @Override
     public Optional<EmployerTeamMember> findById(UUID memberId) {
         return jdbc.query("select * from employer_team_members where id = ?", (rs, rowNum) -> mapRow(rs), memberId)
                 .stream().findFirst();

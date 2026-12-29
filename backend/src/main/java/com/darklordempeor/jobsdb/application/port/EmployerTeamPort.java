@@ -12,6 +12,8 @@ public interface EmployerTeamPort {
 
     List<EmployerTeamMember> listPendingInvitationsForEmail(String email);
 
+    List<EmployerTeamMember> listActiveWorkspacesForUser(UUID memberUserId);
+
     Optional<EmployerTeamMember> findById(UUID memberId);
 
     Optional<EmployerTeamMember> findByOwnerAndEmail(UUID ownerEmployerId, String email);
