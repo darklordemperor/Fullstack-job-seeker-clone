@@ -2,7 +2,10 @@ import { SystemMessagePipe } from '../../../core/i18n/system-message.pipe';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
 import { LocaleDatePipe } from '../../../core/i18n/locale-date.pipe';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { LanguageService } from '../../../core/i18n/language.service';
+import { CandidateLinks, evaluateProfileCompleteness } from '../../../domain/profile-completeness.rules';
+import { CandidateLinksPanelComponent } from './candidate-links-panel.component';
 import { WorkExperienceEditorComponent } from './work-experience-editor.component';
 import { workExperienceError } from '../../../domain/work-experience.rules';
 import { FormsModule } from '@angular/forms';
@@ -17,7 +20,7 @@ type DrawerSection = 'experience' | 'personal' | 'summary' | 'skills' | 'languag
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [LocaleDatePipe,SystemMessagePipe,TranslatePipe,LocaleNumberPipe,FormsModule, RouterLink, DialogFocusDirective, WorkExperienceEditorComponent, SkeletonComponent],
+  imports: [LocaleDatePipe,SystemMessagePipe,TranslatePipe,LocaleNumberPipe,FormsModule, RouterLink, DialogFocusDirective, WorkExperienceEditorComponent, SkeletonComponent, CandidateLinksPanelComponent],
   providers: [ProfileStore],
   template: `
     <main class="shell max-w-5xl pb-12">
@@ -144,6 +147,7 @@ type DrawerSection = 'experience' | 'personal' | 'summary' | 'skills' | 'languag
                 }
               </article>
             </section>
+            <app-candidate-links-panel (linksChanged)="links.set($event)" />
           </div>
 
           <aside class="mt-16 grid content-start gap-5">
@@ -153,8 +157,15 @@ type DrawerSection = 'experience' | 'personal' | 'summary' | 'skills' | 'languag
             </section>
             <section class="card-surface p-5">
               <h2 class="font-bold">{{ ('Profile completeness' | t) }}</h2>
-              <div class="mt-4 h-2 rounded bg-slate-100"><div class="h-2 rounded bg-emerald-600" [style.width.%]="store.completeness()"></div></div>
-              <p class="mt-3 text-sm text-slate-600">{{ (store.completeness() | localNumber) }}{{ ('% complete' | t) }}</p>
+              <div class="mt-4 h-2 rounded bg-slate-100"><div class="h-2 rounded bg-emerald-600 transition-all" [style.width.%]="completenessReport().score"></div></div>
+              <p class="mt-3 text-sm text-slate-600">{{ (completenessReport().score | localNumber) }}{{ ('% complete' | t) }}</p>
+              @if (completenessReport().missing.length) {
+                <ul class="mt-3 grid gap-1 text-xs text-slate-500">
+                  @for (item of completenessReport().missing; track item.key) {
+                    <li>• {{ language.text(item.en, item.th) }}</li>
+                  }
+                </ul>
+              }
             </section>
             <a routerLink="/job-seeker/saved-jobs" class="card-surface p-4 text-sm font-bold text-[#174ea6]">{{ ('View saved jobs →' | t) }}</a>
             <a routerLink="/job-seeker/my-applications" class="card-surface p-4 text-sm font-bold text-[#174ea6]">{{ ('Track my applications →' | t) }}</a>
@@ -299,6 +310,9 @@ type DrawerSection = 'experience' | 'personal' | 'summary' | 'skills' | 'languag
 })
 export class ProfileComponent implements OnInit {
   protected readonly store = inject(ProfileStore);
+  protected readonly language = inject(LanguageService);
+  protected readonly links = signal<CandidateLinks | null>(null);
+  protected readonly completenessReport = computed(() => evaluateProfileCompleteness(this.store.profile(), this.links()));
   protected readonly formError = signal<string | null>(null);
   protected readonly drawer = signal<DrawerSection>(null);
   protected readonly draft = signal<JobSeekerProfile | null>(null);

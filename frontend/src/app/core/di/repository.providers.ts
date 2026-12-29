@@ -1,4 +1,6 @@
 import { Provider } from '@angular/core';
+import { CandidateLinksRepository } from '../../data/candidate-links.repository';
+import { CANDIDATE_LINKS_REPOSITORY } from './repository.tokens';
 import { ApplicantTagNoteRepository } from '../../data/applicant-tag-note.repository';
 import { APPLICANT_TAG_NOTE_REPOSITORY } from './repository.tokens';
 import { AdminAuditRepository } from '../../data/admin-audit.repository';
@@ -42,6 +44,7 @@ import { ADMIN_REPOSITORY, AUTH_REPOSITORY, EMPLOYER_REPOSITORY, JOB_REPOSITORY,
 /** Composition root: bind application contracts to the live HTTP adapters. */
 export function provideRepositories(): Provider[] {
   return [
+    { provide: CANDIDATE_LINKS_REPOSITORY, useExisting: CandidateLinksRepository },
     { provide: APPLICANT_TAG_NOTE_REPOSITORY, useExisting: ApplicantTagNoteRepository },
     { provide: ADMIN_AUDIT_REPOSITORY, useExisting: AdminAuditRepository },
     { provide: EMPLOYER_TEAM_REPOSITORY, useExisting: EmployerTeamRepository },

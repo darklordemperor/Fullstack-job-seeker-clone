@@ -105,6 +105,8 @@ export const API_ENDPOINTS: readonly ApiEndpointContract[] = [
   { method: 'POST', path: '/api/job-seeker/interviews/{interviewId}/decline', controller: 'InterviewController' },
   { method: 'GET', path: '/api/job-seeker/interviews/{interviewId}/history', controller: 'InterviewController' },
   { method: 'GET', path: '/api/job-seeker/jobs/{jobId}/state', controller: 'HiringController' },
+  { method: 'GET', path: '/api/job-seeker/links', controller: 'CandidateLinksController' },
+  { method: 'PUT', path: '/api/job-seeker/links', controller: 'CandidateLinksController' },
   { method: 'GET', path: '/api/job-seeker/messages', controller: 'MessagingController' },
   { method: 'POST', path: '/api/job-seeker/offers/{offerId}/respond', controller: 'OfferController' },
   { method: 'GET', path: '/api/job-seeker/profile', controller: 'JobSeekerController' },

@@ -1,4 +1,6 @@
 import { InjectionToken } from '@angular/core';
+import { CandidateLinksRepositoryPort } from '../../domain/repositories/candidate-links.repository.port';
+export const CANDIDATE_LINKS_REPOSITORY = new InjectionToken<CandidateLinksRepositoryPort>('CandidateLinksRepository');
 import { ApplicantTagNoteRepositoryPort } from '../../domain/repositories/applicant-tag-note.repository.port';
 export const APPLICANT_TAG_NOTE_REPOSITORY = new InjectionToken<ApplicantTagNoteRepositoryPort>('ApplicantTagNoteRepository');
 import { AdminAuditRepositoryPort } from '../../domain/repositories/admin-audit.repository.port';
