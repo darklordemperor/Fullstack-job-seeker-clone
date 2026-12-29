@@ -86,6 +86,12 @@ services:
     volumes:
       - minio_data:/data
 
+  redis:
+    image: redis:7-alpine
+    profiles: [cache]
+    ports:
+      - "127.0.0.1:6379:6379"
+
   frontend:
     build:
       context: ./frontend
