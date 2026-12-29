@@ -28,9 +28,9 @@ import { AnnouncementSeverity, AnnouncementView } from '../../../domain/reposito
           </label>
           <label class="grid gap-1 text-xs font-semibold">{{ language.text('Severity', 'ระดับความสำคัญ') }}
             <select name="severity" class="rounded border border-slate-300 px-3 py-2 text-sm" [ngModel]="severity()" (ngModelChange)="severity.set($event)">
-              <option value="INFO">INFO</option>
-              <option value="WARNING">WARNING</option>
-              <option value="MAINTENANCE">MAINTENANCE</option>
+              <option value="INFO">{{ language.text('Info', 'ข้อมูลทั่วไป') }}</option>
+              <option value="WARNING">{{ language.text('Warning', 'คำเตือน') }}</option>
+              <option value="MAINTENANCE">{{ language.text('Maintenance', 'ปิดปรับปรุงระบบ') }}</option>
             </select>
           </label>
         </div>

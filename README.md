@@ -100,7 +100,9 @@ backend/src/main/resources/
     |-- V27__company_highlights.sql
     |-- V28__notification_preferences.sql
     |-- V29__performance_indexes.sql
-    `-- V30__job_reports.sql
+    |-- V30__job_reports.sql
+    |-- V31__company_reviews.sql
+    `-- V32__platform_announcements.sql
 ```
 
 Private résumé bytes are stored in PostgreSQL through `ResumePort`; `/uploads/**` serves profile images only. Hiring analytics reads the existing schema and adds no migration.

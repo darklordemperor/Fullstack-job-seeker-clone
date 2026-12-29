@@ -1,5 +1,6 @@
 package com.darklordempeor.jobsdb.interfaces.rest;
 
+import com.darklordempeor.jobsdb.application.model.JobView;
 import com.darklordempeor.jobsdb.application.usecase.employer.JobQueryUseCase;
 import com.darklordempeor.jobsdb.domain.model.Job;
 import com.darklordempeor.jobsdb.domain.model.JobCriteria;
@@ -52,27 +53,28 @@ public class JobRssFeedController {
                 .body(xml);
     }
 
-    String buildRss(List<Job> items) {
+    String buildRss(List<JobView> items) {
         StringBuilder sb = new StringBuilder();
         sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         sb.append("<rss version=\"2.0\">\n<channel>\n");
         sb.append("  <title>JobsDB Latest Opportunities</title>\n");
         sb.append("  <link>").append(escapeXml(publicBaseUrl + "/jobs")).append("</link>\n");
         sb.append("  <description>Latest active job postings on JobsDB</description>\n");
-        for (Job job : items) {
-            String link = publicBaseUrl + "/jobs/" + job.getId();
+        for (JobView view : items) {
+            Job job = view.job();
+            String link = publicBaseUrl + "/jobs/" + job.id();
             sb.append("  <item>\n");
-            sb.append("    <title>").append(escapeXml(job.getTitle())).append("</title>\n");
+            sb.append("    <title>").append(escapeXml(job.title())).append("</title>\n");
             sb.append("    <link>").append(escapeXml(link)).append("</link>\n");
             sb.append("    <guid isPermaLink=\"true\">").append(escapeXml(link)).append("</guid>\n");
-            String summary = job.getDescription() == null ? "" : job.getDescription();
+            String summary = job.description() == null ? "" : job.description();
             if (summary.length() > 280) {
                 summary = summary.substring(0, 280) + "...";
             }
             sb.append("    <description>").append(escapeXml(summary)).append("</description>\n");
-            if (job.getCreatedAt() != null) {
+            if (job.createdAt() != null) {
                 sb.append("    <pubDate>")
-                        .append(DateTimeFormatter.RFC_1123_DATE_TIME.format(job.getCreatedAt().atOffset(ZoneOffset.UTC)))
+                        .append(DateTimeFormatter.RFC_1123_DATE_TIME.format(job.createdAt().atOffset(ZoneOffset.UTC)))
                         .append("</pubDate>\n");
             }
             sb.append("  </item>\n");

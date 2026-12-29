@@ -295,8 +295,8 @@ export class JobDetailComponent {
   }
 
   private async loadSkillMatch(job: Job): Promise<void> {
-    const user = typeof this.session?.current === 'function' ? this.session.current() : null;
-    if (!user || user.role !== 'JOB_SEEKER' || !this.seekerRepo?.profile) {
+    const currentSession = typeof this.session?.current === 'function' ? this.session.current() : null;
+    if (!currentSession || currentSession.user?.role !== 'ROLE_JOB_SEEKER' || !this.seekerRepo?.profile) {
       this.skillMatch.set(null);
       return;
     }

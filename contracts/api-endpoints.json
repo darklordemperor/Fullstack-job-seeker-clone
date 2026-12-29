@@ -1,5 +1,5 @@
 {
-  "endpointCount": 168,
+  "endpointCount": 176,
   "endpoints": [
     {
       "method": "GET",
@@ -30,6 +30,21 @@
       "method": "POST",
       "path": "/api/account/verification",
       "controller": "AccountSecurityController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/announcements",
+      "controller": "AnnouncementController"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/announcements",
+      "controller": "AnnouncementController"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/announcements/{id}",
+      "controller": "AnnouncementController"
     },
     {
       "method": "GET",
@@ -127,6 +142,11 @@
       "controller": "AdminController"
     },
     {
+      "method": "GET",
+      "path": "/api/announcements/active",
+      "controller": "AnnouncementController"
+    },
+    {
       "method": "POST",
       "path": "/api/applications",
       "controller": "ApplicationsController"
@@ -205,6 +225,11 @@
       "method": "GET",
       "path": "/api/companies/{employerId}/highlights",
       "controller": "CompanyHighlightsController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/companies/{employerId}/reviews",
+      "controller": "CompanyReviewController"
     },
     {
       "method": "GET",
@@ -558,6 +583,16 @@
     },
     {
       "method": "DELETE",
+      "path": "/api/job-seeker/companies/{employerId}/reviews",
+      "controller": "CompanyReviewController"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/job-seeker/companies/{employerId}/reviews",
+      "controller": "CompanyReviewController"
+    },
+    {
+      "method": "DELETE",
       "path": "/api/job-seeker/companies/{id}/follow",
       "controller": "CompanyController"
     },
@@ -810,6 +845,11 @@
       "method": "GET",
       "path": "/api/jobs/{jobId}/screening-questions",
       "controller": "ScreeningController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/jobs/feed.xml",
+      "controller": "JobRssFeedController"
     },
     {
       "method": "GET",

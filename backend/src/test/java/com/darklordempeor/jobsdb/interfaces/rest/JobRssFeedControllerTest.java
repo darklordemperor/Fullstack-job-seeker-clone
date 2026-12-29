@@ -6,9 +6,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.darklordempeor.jobsdb.application.model.HiringModels;
+import com.darklordempeor.jobsdb.application.model.JobView;
 import com.darklordempeor.jobsdb.application.usecase.employer.JobQueryUseCase;
 import com.darklordempeor.jobsdb.domain.model.Job;
-import com.darklordempeor.jobsdb.domain.model.PageResult;
+import com.darklordempeor.jobsdb.domain.model.JobStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -20,13 +22,20 @@ class JobRssFeedControllerTest {
     @Test
     void buildsEscapedRssFeedXml() {
         JobQueryUseCase useCase = mock(JobQueryUseCase.class);
-        Job job = Job.builder()
-                .id(UUID.randomUUID())
-                .title("Senior Java & Spring <Lead>")
-                .description("Build scalable APIs & services")
-                .createdAt(Instant.parse("2026-05-01T10:00:00Z"))
-                .build();
-        when(useCase.browse(eq(0), eq(8), any())).thenReturn(new PageResult<>(List.of(job), 1, 1, 0));
+        UUID jobId = UUID.randomUUID();
+        Job job = new Job(
+                jobId,
+                UUID.randomUUID(),
+                "Senior Java & Spring <Lead>",
+                "Build scalable APIs & services",
+                "Bangkok",
+                80000,
+                120000,
+                "THB",
+                JobStatus.ACTIVE,
+                Instant.parse("2026-05-01T10:00:00Z"));
+        when(useCase.browse(eq(0), eq(8), any()))
+                .thenReturn(HiringModels.Page.of(List.of(new JobView(job, "Acme", 0)), 1, 0, 8));
 
         JobRssFeedController controller = new JobRssFeedController(useCase, "https://jobsdb.local/");
         ResponseEntity<String> response = controller.feed("java", "Bangkok");
@@ -36,6 +45,6 @@ class JobRssFeedControllerTest {
         assertThat(response.getBody())
                 .contains("<rss version=\"2.0\">")
                 .contains("Senior Java &amp; Spring &lt;Lead&gt;")
-                .contains("https://jobsdb.local/jobs/" + job.getId());
+                .contains("https://jobsdb.local/jobs/" + jobId);
     }
 }
