@@ -57,6 +57,19 @@ function renderTs(routes) {
   return lines.join('\n');
 }
 
+if (!fs.existsSync(restDir)) {
+  if (checkMode) {
+    if (!fs.existsSync(generatedTsPath) || fs.statSync(generatedTsPath).size === 0) {
+      console.error('Generated API contracts file is missing in frontend-only build context.');
+      process.exit(1);
+    }
+    console.log('Backend source directory not present in build context; verified generated-api.contracts.ts exists.');
+    process.exit(0);
+  }
+  console.error(`Backend controller directory not found: ${restDir}`);
+  process.exit(1);
+}
+
 const routes = extractRoutes();
 const jsonOutput = JSON.stringify({ endpointCount: routes.length, endpoints: routes }, null, 2) + '\n';
 const tsOutput = renderTs(routes);
