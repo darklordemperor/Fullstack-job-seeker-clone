@@ -127,6 +127,9 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
                 <button type="button" class="rounded border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-900 disabled:opacity-50" [disabled]="expiring()" (click)="recoverEmails()">
                   {{ language.text('Recover stuck emails', 'กู้คืนอีเมลที่ค้าง') }}
                 </button>
+                <button type="button" class="rounded border border-purple-300 bg-purple-50 px-3 py-1.5 text-xs font-bold text-purple-900 disabled:opacity-50" [disabled]="expiring()" (click)="runRetentionCleanup()">
+                  {{ language.text('Run DB cleanup', 'ล้างข้อมูลหมดอายุ') }}
+                </button>
                 <button type="button" class="rounded border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 disabled:opacity-50" [disabled]="expiring()" (click)="expireOverdue()">
                   {{ language.text('Close overdue jobs', 'ปิดงานที่หมดอายุ') }} ({{ ops.overdueActiveJobs }})
                 </button>
@@ -189,6 +192,26 @@ export class AdminDashboardComponent implements OnInit {
     try {
       const res = await firstValueFrom(this.repository.recoverStuckEmails());
       this.expireNotice.set(this.language.text(`Re-queued ${res.requeuedCount} stuck email(s).`, `นำอีเมลที่ค้างกลับเข้าคิวแล้ว ${res.requeuedCount} รายการ`));
+      if (this.repository.metricsOverview) {
+        this.overview.set(await firstValueFrom(this.repository.metricsOverview()).catch(() => this.overview()));
+      }
+    } finally {
+      this.expiring.set(false);
+    }
+  }
+
+  protected async runRetentionCleanup(): Promise<void> {
+    if (!this.repository.runRetentionCleanup || this.expiring()) return;
+    this.expiring.set(true);
+    this.expireNotice.set('');
+    try {
+      const res = await firstValueFrom(this.repository.runRetentionCleanup());
+      this.expireNotice.set(
+        this.language.text(
+          `Cleanup finished: ${res.deletedRefreshTokens} tokens, ${res.deletedAccountActions} actions, ${res.deletedOutboxEmails} outbox emails purged.`,
+          `ล้างข้อมูลเสร็จสิ้น: ลบโทเคน ${res.deletedRefreshTokens}, คำขอ ${res.deletedAccountActions}, อีเมลเก่า ${res.deletedOutboxEmails} รายการ`,
+        ),
+      );
       if (this.repository.metricsOverview) {
         this.overview.set(await firstValueFrom(this.repository.metricsOverview()).catch(() => this.overview()));
       }

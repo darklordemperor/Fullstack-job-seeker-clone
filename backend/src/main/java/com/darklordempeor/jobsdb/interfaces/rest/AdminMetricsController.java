@@ -1,7 +1,9 @@
 package com.darklordempeor.jobsdb.interfaces.rest;
 
 import com.darklordempeor.jobsdb.application.model.AdminMetricsModels.PlatformOverview;
+import com.darklordempeor.jobsdb.application.model.RetentionModels.RetentionSummary;
 import com.darklordempeor.jobsdb.application.usecase.admin.AdminMetricsUseCase;
+import com.darklordempeor.jobsdb.application.usecase.admin.DatabaseRetentionUseCase;
 import com.darklordempeor.jobsdb.interfaces.dto.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,9 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 @io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearer-jwt")
 public class AdminMetricsController {
     private final AdminMetricsUseCase useCase;
+    private final DatabaseRetentionUseCase retentionUseCase;
 
-    public AdminMetricsController(AdminMetricsUseCase useCase) {
+    public AdminMetricsController(AdminMetricsUseCase useCase, DatabaseRetentionUseCase retentionUseCase) {
         this.useCase = useCase;
+        this.retentionUseCase = retentionUseCase;
     }
 
     @GetMapping("/overview")
@@ -41,5 +45,11 @@ public class AdminMetricsController {
     public ApiResponse<Map<String, UUID>> sendTestEmail(Principal principal) {
         UUID outboxId = useCase.queueDiagnosticEmail(UUID.fromString(principal.getName()));
         return ApiResponse.success(Map.of("outboxId", outboxId), "Diagnostic email queued");
+    }
+
+    @PostMapping("/retention-cleanup")
+    @Operation(summary = "Run database retention cleanup immediately for expired tokens, account actions, and old outbox emails")
+    public ApiResponse<RetentionSummary> runRetentionCleanup() {
+        return ApiResponse.success(retentionUseCase.runCleanup(), "Database retention cleanup completed");
     }
 }

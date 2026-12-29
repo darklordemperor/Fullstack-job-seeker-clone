@@ -1,4 +1,4 @@
-import { AdminRepositoryPort, PlatformOverview } from '../domain/repositories/admin.repository.port';
+import { AdminRepositoryPort, PlatformOverview, RetentionSummary } from '../domain/repositories/admin.repository.port';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
@@ -59,6 +59,12 @@ export class AdminRepository implements AdminRepositoryPort {
 
   sendTestEmail(): Observable<{ outboxId: string }> {
     return this.http.post<ApiResponse<{ outboxId: string }>>(`${this.apiUrl}/admin/metrics/test-email`, {}).pipe(
+      map((response) => response.data),
+    );
+  }
+
+  runRetentionCleanup(): Observable<RetentionSummary> {
+    return this.http.post<ApiResponse<RetentionSummary>>(`${this.apiUrl}/admin/metrics/retention-cleanup`, {}).pipe(
       map((response) => response.data),
     );
   }

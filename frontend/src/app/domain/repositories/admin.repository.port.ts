@@ -15,6 +15,12 @@ export interface PlatformOverview {
   auditEventsLast7Days: number;
 }
 
+export interface RetentionSummary {
+  deletedRefreshTokens: number;
+  deletedAccountActions: number;
+  deletedOutboxEmails: number;
+}
+
 export interface AdminRepositoryPort {
   jobsPage(page: number): Observable<PagedResponse<AdminJob>>;
   closeJob(id: string): Observable<void>;
@@ -25,6 +31,7 @@ export interface AdminRepositoryPort {
   expireOverdueJobs?(): Observable<{ closedCount: number }>;
   recoverStuckEmails?(): Observable<{ requeuedCount: number }>;
   sendTestEmail?(): Observable<{ outboxId: string }>;
+  runRetentionCleanup?(): Observable<RetentionSummary>;
   users(): Observable<User[]>;
   applications(): Observable<JobApplication[]>;
   banUser(id: string, reason: string): Observable<void>;
