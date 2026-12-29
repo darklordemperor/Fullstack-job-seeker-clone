@@ -6,7 +6,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { JobEditorStore } from './job-editor.store';
 import { EmploymentType,WorkMode } from '../../../domain/job.model';
-import { JobArrangementFieldsComponent } from '../../../shared/ui/job-arrangement-fields.component';
+import { JobArrangementFieldsComponent, jobAttributeLabel } from '../../../shared/ui/job-arrangement-fields.component';
+import { SalaryRangePipe } from '../../../shared/pipes/salary-range.pipe';
 import { ScreeningQuestionsEditorComponent } from './screening-questions-editor.component';
 import { JobTemplatesBarComponent } from './job-templates-bar.component';
 import { JobTemplate } from '../../../domain/repositories/job-template.repository.port';
@@ -17,11 +18,33 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
   selector: 'app-post-job',
   standalone: true,
   providers: [JobEditorStore],
-  imports: [SystemMessagePipe,TranslatePipe,FormsModule, RouterLink,JobArrangementFieldsComponent,SkeletonComponent,ScreeningQuestionsEditorComponent,JobTemplatesBarComponent],
+  imports: [SystemMessagePipe,TranslatePipe,FormsModule, RouterLink,JobArrangementFieldsComponent,SalaryRangePipe,SkeletonComponent,ScreeningQuestionsEditorComponent,JobTemplatesBarComponent],
   template: `
     <main class="shell max-w-3xl py-8">
-      <h1 class="mt-4 text-2xl font-bold">{{ store.job() ? (('Edit job' | t)) : (('Post a job' | t)) }}</h1>
-      <p class="mt-2 text-sm text-slate-600">{{ ('Create a draft with enough detail for job seekers to understand the role.' | t) }}</p>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="mt-4 text-2xl font-bold">{{ store.job() ? (('Edit job' | t)) : (('Post a job' | t)) }}</h1>
+          <p class="mt-2 text-sm text-slate-600">{{ ('Create a draft with enough detail for job seekers to understand the role.' | t) }}</p>
+        </div>
+        <button type="button" class="mt-4 rounded-md border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-900" (click)="previewing.set(!previewing())">
+          {{ previewing() ? language.text('Back to editor', 'กลับไปแก้ไข') : language.text('Preview as candidate', 'ดูตัวอย่างมุมมองผู้สมัคร') }}
+        </button>
+      </div>
+      @if (previewing()) {
+        <article class="card-surface mt-6 overflow-hidden">
+          <header class="bg-blue-50 p-7">
+            <p class="text-xs font-bold uppercase tracking-wide text-blue-800">{{ language.text('Candidate preview', 'ตัวอย่างประกาศงาน') }}</p>
+            <h2 class="mt-2 text-2xl font-bold text-slate-900">{{ title() || language.text('Untitled job posting', 'ยังไม่ได้ระบุชื่อตำแหน่ง') }}</h2>
+            <p class="mt-2 text-sm text-slate-600">{{ location() || language.text('Location not set', 'ยังไม่ระบุสถานที่') }}</p>
+            <p class="mt-1 text-sm text-slate-600">{{ label(employmentType()) }} · {{ label(workMode()) }}</p>
+            <p class="mt-2 text-sm font-semibold text-slate-900">{{ { min: salaryMin(), max: salaryMax(), currency: currency() || 'THB' } | salaryRange }}</p>
+          </header>
+          <section class="p-7">
+            <h3 class="text-base font-bold text-slate-900">{{ ('About this opportunity' | t) }}</h3>
+            <p class="mt-3 whitespace-pre-line text-sm leading-7 text-slate-700">{{ description() || language.text('No job description written yet.', 'ยังไม่มีรายละเอียดงาน') }}</p>
+          </section>
+        </article>
+      }
       @if (store.error()) { <p role="alert" class="mt-5 text-red-800">{{ (store.error() | systemMessage) }} <button class="underline" (click)="load()">{{ ('Retry' | t) }}</button></p> }
       @if (store.actionError()) { <p role="alert" class="mt-5 text-red-800">{{ (store.actionError() | systemMessage) }}</p> }
       @if (store.notice()) { <p role="status" class="mt-5 text-emerald-800">{{ (store.notice() | t) }}</p> }
@@ -110,6 +133,8 @@ export class PostJobComponent implements OnInit {
   protected readonly salaryMin = signal<number | null>(null);
   protected readonly salaryMax = signal<number | null>(null);
   protected readonly description = signal('');
+  protected readonly previewing = signal(false);
+  protected label(value: string | null | undefined): string { return jobAttributeLabel(value, this.language); }
 
   ngOnInit(): void { void this.load(); }
 
