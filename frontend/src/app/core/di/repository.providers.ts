@@ -1,4 +1,6 @@
 import { Provider } from '@angular/core';
+import { AdminAuditRepository } from '../../data/admin-audit.repository';
+import { ADMIN_AUDIT_REPOSITORY } from './repository.tokens';
 import { EmployerTeamRepository } from '../../data/employer-team.repository';
 import { EMPLOYER_TEAM_REPOSITORY } from './repository.tokens';
 import { ScreeningRepository } from '../../data/screening.repository';
@@ -38,6 +40,7 @@ import { ADMIN_REPOSITORY, AUTH_REPOSITORY, EMPLOYER_REPOSITORY, JOB_REPOSITORY,
 /** Composition root: bind application contracts to the live HTTP adapters. */
 export function provideRepositories(): Provider[] {
   return [
+    { provide: ADMIN_AUDIT_REPOSITORY, useExisting: AdminAuditRepository },
     { provide: EMPLOYER_TEAM_REPOSITORY, useExisting: EmployerTeamRepository },
     { provide: SCREENING_REPOSITORY, useExisting: ScreeningRepository },
     { provide: OFFER_REPOSITORY, useExisting: OfferRepository },

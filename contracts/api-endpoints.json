@@ -1,5 +1,5 @@
 {
-  "endpointCount": 131,
+  "endpointCount": 133,
   "endpoints": [
     {
       "method": "POST",
@@ -32,6 +32,11 @@
       "controller": "AdminController"
     },
     {
+      "method": "GET",
+      "path": "/api/admin/audit-logs",
+      "controller": "AdminAuditController"
+    },
+    {
       "method": "PATCH",
       "path": "/api/admin/jobs/{id}/close",
       "controller": "AdminController"
@@ -45,6 +50,11 @@
       "method": "GET",
       "path": "/api/admin/stats",
       "controller": "AdminController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/system-health",
+      "controller": "AdminAuditController"
     },
     {
       "method": "GET",

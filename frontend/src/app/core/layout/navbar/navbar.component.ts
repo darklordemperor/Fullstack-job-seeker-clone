@@ -95,6 +95,7 @@ import { NotificationBadgeComponent } from '../../notifications/notification-bad
                   <a routerLink="/admin/users" class="block rounded px-3 py-2 hover:bg-slate-50">{{ language.text('Manage users', 'จัดการผู้ใช้') }}</a>
                   <a routerLink="/admin/jobs" class="block rounded px-3 py-2 hover:bg-slate-50">{{ language.text('Moderate jobs', 'จัดการประกาศงาน') }}</a>
                   <a routerLink="/admin/applications" class="block rounded px-3 py-2 hover:bg-slate-50">{{ language.text('Moderate applications', 'จัดการใบสมัคร') }}</a>
+                  <a routerLink="/admin/audit" class="block rounded px-3 py-2 hover:bg-slate-50">{{ language.text('Audit & health', 'ประวัติและสถานะระบบ') }}</a>
                 }
                 <button type="button" class="mt-1 w-full border-t border-slate-100 px-3 py-2 text-left font-semibold text-red-600" (click)="auth.logout()">{{ language.text('Logout', 'ออกจากระบบ') }}</button>
               </div>

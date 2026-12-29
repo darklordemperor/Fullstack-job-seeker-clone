@@ -1,4 +1,6 @@
 import { InjectionToken } from '@angular/core';
+import { AdminAuditRepositoryPort } from '../../domain/repositories/admin-audit.repository.port';
+export const ADMIN_AUDIT_REPOSITORY = new InjectionToken<AdminAuditRepositoryPort>('AdminAuditRepository');
 import { EmployerTeamRepositoryPort } from '../../domain/repositories/employer-team.repository.port';
 export const EMPLOYER_TEAM_REPOSITORY = new InjectionToken<EmployerTeamRepositoryPort>('EmployerTeamRepository');
 import { ScreeningRepositoryPort } from '../../domain/repositories/screening.repository.port';
