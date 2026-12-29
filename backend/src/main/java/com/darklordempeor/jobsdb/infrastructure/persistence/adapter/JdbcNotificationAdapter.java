@@ -4,6 +4,7 @@ import com.darklordempeor.jobsdb.application.port.NotificationPort;
 import com.darklordempeor.jobsdb.application.model.NotificationModels.Draft;
 import com.darklordempeor.jobsdb.application.model.HiringModels.Page;
 import com.darklordempeor.jobsdb.domain.model.Notification;
+import com.darklordempeor.jobsdb.domain.service.NotificationPreferenceRules;
 import com.darklordempeor.jobsdb.domain.exception.ResourceNotFoundException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -17,6 +18,19 @@ public class JdbcNotificationAdapter implements NotificationPort {
     private final JdbcTemplate jdbc;
     public JdbcNotificationAdapter(JdbcTemplate jdbc) { this.jdbc=jdbc; }
     public void publish(Draft value) {
+        Boolean allowed = jdbc.query(
+                "select application_status, interview, offer, message, job_match from notification_preferences where user_id = ?",
+                (rs, n) -> NotificationPreferenceRules.isAllowed(
+                        value.kind(),
+                        rs.getBoolean("application_status"),
+                        rs.getBoolean("interview"),
+                        rs.getBoolean("offer"),
+                        rs.getBoolean("message"),
+                        rs.getBoolean("job_match")),
+                value.recipientId()).stream().findFirst().orElse(true);
+        if (!allowed) {
+            return;
+        }
         jdbc.update("insert into notifications(id,recipient_id,event_key,kind,title,message,href) values (?,?,?,?,?,?,?) on conflict (recipient_id,event_key) do nothing",
             UUID.randomUUID(),value.recipientId(),value.eventKey(),value.kind().name(),value.title(),value.message(),value.href());
     }
