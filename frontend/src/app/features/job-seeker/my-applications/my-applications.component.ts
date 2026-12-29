@@ -14,11 +14,12 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
 import { WithdrawApplicationStore } from './withdraw-application.store';
 import { CandidateOffersPanelComponent } from './candidate-offers-panel.component';
 import { CandidateScreeningPanelComponent } from './candidate-screening-panel.component';
+import { CandidateNotePanelComponent } from './candidate-note-panel.component';
 import { canWithdrawApplication } from '../../../domain/application-transitions';
 import { LanguageService } from '../../../core/i18n/language.service';
 
 @Component({
-  selector: 'app-my-applications', standalone: true, imports: [SystemMessagePipe,TranslatePipe,LocaleDatePipe,PaginationComponent, RouterLink, ResumeDownloadComponent, SkeletonComponent, CandidateOffersPanelComponent, CandidateScreeningPanelComponent],
+  selector: 'app-my-applications', standalone: true, imports: [SystemMessagePipe,TranslatePipe,LocaleDatePipe,PaginationComponent, RouterLink, ResumeDownloadComponent, SkeletonComponent, CandidateOffersPanelComponent, CandidateScreeningPanelComponent, CandidateNotePanelComponent],
   providers: [WithdrawApplicationStore],
   template: `
     <main class="shell max-w-4xl py-8">
@@ -90,6 +91,7 @@ import { LanguageService } from '../../../core/i18n/language.service';
                 </ol>
                 <app-candidate-offers-panel [applicationId]="application.id" />
                 <app-candidate-screening-panel [applicationId]="application.id" [jobId]="application.jobId" />
+                <app-candidate-note-panel [applicationId]="application.id" />
               }
             </article>
           } @empty { @if (!error()) { <section class="card-surface p-10 text-center"><h2 class="text-lg font-bold">{{ ('Your next opportunity starts here' | t) }}</h2><p class="mt-2 text-slate-500">{{ ('You have not submitted an application yet.' | t) }}</p><a routerLink="/jobs" class="mt-5 inline-block rounded bg-blue-800 px-5 py-3 font-semibold text-white">{{ ('Find a job' | t) }}</a></section> } }
