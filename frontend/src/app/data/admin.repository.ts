@@ -1,4 +1,4 @@
-import { AdminRepositoryPort } from '../domain/repositories/admin.repository.port';
+import { AdminRepositoryPort, PlatformOverview } from '../domain/repositories/admin.repository.port';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
@@ -35,6 +35,18 @@ export class AdminRepository implements AdminRepositoryPort {
   stats(): Observable<AdminStats> {
     if (environment.demoMode) return of(sampleStats);
     return this.http.get<ApiResponse<AdminStats>>(`${this.apiUrl}/admin/stats`).pipe(
+      map((response) => response.data),
+    );
+  }
+
+  metricsOverview(): Observable<PlatformOverview> {
+    return this.http.get<ApiResponse<PlatformOverview>>(`${this.apiUrl}/admin/metrics/overview`).pipe(
+      map((response) => response.data),
+    );
+  }
+
+  expireOverdueJobs(): Observable<{ closedCount: number }> {
+    return this.http.post<ApiResponse<{ closedCount: number }>>(`${this.apiUrl}/admin/jobs/expire-overdue`, {}).pipe(
       map((response) => response.data),
     );
   }

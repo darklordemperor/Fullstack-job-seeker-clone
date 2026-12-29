@@ -3,8 +3,10 @@ import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AdminStats } from '../../../domain/admin.model';
+import { PlatformOverview } from '../../../domain/repositories/admin.repository.port';
 import { RouterLink } from '@angular/router';
 import { ADMIN_REPOSITORY } from '../../../core/di/repository.tokens';
+import { LanguageService } from '../../../core/i18n/language.service';
 import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 
 @Component({
@@ -18,7 +20,10 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
           <h1 class="text-2xl font-bold">{{ ('Admin dashboard' | t) }}</h1>
           <p class="mt-2 text-sm text-slate-600">{{ ('Monitor platform usage, users, and job activity.' | t) }}</p>
         </div>
-        <a routerLink="/jobs" class="rounded-md border border-slate-300 px-5 py-3 text-sm font-bold">{{ ('Browse jobs' | t) }}</a>
+        <div class="flex flex-wrap gap-3">
+          <a routerLink="/admin/audit" class="rounded-md border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-bold text-blue-900">{{ language.text('Audit explorer', 'ตรวจสอบประวัติระบบ') }}</a>
+          <a routerLink="/jobs" class="rounded-md border border-slate-300 px-5 py-3 text-sm font-bold">{{ ('Browse jobs' | t) }}</a>
+        </div>
       </div>
       @if (loading()) {
         <p class="sr-only" role="status">{{ ('Loading statistics…' | t) }}</p>
@@ -107,21 +112,65 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
             </div>
           </article>
         </section>
+        @if (overview(); as ops) {
+          <section class="card-surface mt-8 p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-bold">{{ language.text('Operations & platform health', 'สุขภาพระบบและการดำเนินงาน') }}</h2>
+                <p class="mt-1 text-xs text-slate-500">{{ language.text('Live queue, expiration, and 7-day activity counters', 'คิวอีเมล งานหมดอายุ และสถิติย้อนหลัง 7 วัน') }}</p>
+              </div>
+              <button type="button" class="rounded border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 disabled:opacity-50" [disabled]="expiring()" (click)="expireOverdue()">
+                {{ language.text('Close overdue jobs', 'ปิดงานที่หมดอายุ') }} ({{ ops.overdueActiveJobs }})
+              </button>
+            </div>
+            @if (expireNotice()) { <p role="status" class="mt-3 text-xs font-semibold text-emerald-700">{{ expireNotice() }}</p> }
+            <div class="mt-4 grid gap-4 sm:grid-cols-4 text-sm">
+              <div class="rounded-lg bg-slate-50 p-3"><p class="text-xs text-slate-500">{{ language.text('Pending emails', 'อีเมลรอส่ง') }}</p><p class="mt-1 text-xl font-bold">{{ ops.pendingEmails | localNumber }}</p></div>
+              <div class="rounded-lg bg-slate-50 p-3"><p class="text-xs text-slate-500">{{ language.text('Failed emails', 'อีเมลส่งไม่สำเร็จ') }}</p><p class="mt-1 text-xl font-bold text-red-700">{{ ops.failedEmails | localNumber }}</p></div>
+              <div class="rounded-lg bg-slate-50 p-3"><p class="text-xs text-slate-500">{{ language.text('Applications (7d)', 'ใบสมัคร (7 วัน)') }}</p><p class="mt-1 text-xl font-bold">{{ ops.applicationsLast7Days | localNumber }}</p></div>
+              <div class="rounded-lg bg-slate-50 p-3"><p class="text-xs text-slate-500">{{ language.text('Audit events (7d)', 'บันทึกตรวจสอบ (7 วัน)') }}</p><p class="mt-1 text-xl font-bold">{{ ops.auditEventsLast7Days | localNumber }}</p></div>
+            </div>
+          </section>
+        }
       }
     </main>
   `,
 })
 export class AdminDashboardComponent implements OnInit {
   private readonly repository = inject(ADMIN_REPOSITORY);
+  protected readonly language = inject(LanguageService);
   protected readonly stats = signal<AdminStats | null>(null);
+  protected readonly overview = signal<PlatformOverview | null>(null);
+  protected readonly expiring = signal(false);
+  protected readonly expireNotice = signal('');
   protected readonly error = signal(false);
   protected readonly loading = signal(false);
   ngOnInit(): void { void this.load(); }
   protected async load(): Promise<void> {
     this.loading.set(true); this.error.set(false);
-    try { this.stats.set(await firstValueFrom(this.repository.stats())); }
+    try {
+      this.stats.set(await firstValueFrom(this.repository.stats()));
+      if (this.repository.metricsOverview) {
+        this.overview.set(await firstValueFrom(this.repository.metricsOverview()).catch(() => null));
+      }
+    }
     catch { this.error.set(true); this.stats.set(null); }
     finally { this.loading.set(false); }
+  }
+
+  protected async expireOverdue(): Promise<void> {
+    if (!this.repository.expireOverdueJobs || this.expiring()) return;
+    this.expiring.set(true);
+    this.expireNotice.set('');
+    try {
+      const res = await firstValueFrom(this.repository.expireOverdueJobs());
+      this.expireNotice.set(this.language.text(`Closed ${res.closedCount} expired job(s).`, `ปิดงานที่หมดอายุแล้ว ${res.closedCount} รายการ`));
+      if (this.repository.metricsOverview) {
+        this.overview.set(await firstValueFrom(this.repository.metricsOverview()).catch(() => this.overview()));
+      }
+    } finally {
+      this.expiring.set(false);
+    }
   }
 
   protected percentage(value: number, total: number): number {

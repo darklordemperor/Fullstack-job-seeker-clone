@@ -5,12 +5,24 @@ import { AdminJob } from '../admin.model';
 import { PagedResponse } from '../page.model';
 import { User } from '../user.model';
 
+export interface PlatformOverview {
+  activeJobs: number;
+  closedJobs: number;
+  overdueActiveJobs: number;
+  pendingEmails: number;
+  failedEmails: number;
+  applicationsLast7Days: number;
+  auditEventsLast7Days: number;
+}
+
 export interface AdminRepositoryPort {
   jobsPage(page: number): Observable<PagedResponse<AdminJob>>;
   closeJob(id: string): Observable<void>;
   usersPage(page: number): Observable<PagedResponse<User>>;
   applicationsPage(page: number): Observable<PagedResponse<JobApplication>>;
   stats(): Observable<AdminStats>;
+  metricsOverview?(): Observable<PlatformOverview>;
+  expireOverdueJobs?(): Observable<{ closedCount: number }>;
   users(): Observable<User[]>;
   applications(): Observable<JobApplication[]>;
   banUser(id: string, reason: string): Observable<void>;

@@ -1,5 +1,5 @@
 {
-  "endpointCount": 148,
+  "endpointCount": 149,
   "endpoints": [
     {
       "method": "POST",
@@ -55,6 +55,11 @@
       "method": "GET",
       "path": "/api/admin/jobs/page",
       "controller": "AdminController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/metrics/overview",
+      "controller": "AdminMetricsController"
     },
     {
       "method": "GET",
