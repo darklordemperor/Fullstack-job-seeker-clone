@@ -37,4 +37,7 @@ public class AccountSecurityController {
     @PostMapping("/api/account/password")
     @io.swagger.v3.oas.annotations.Operation(summary="Change own password and revoke all sessions",description="Checks the current password. All existing access and refresh tokens are invalidated; sign in again.")
     public ApiResponse<Void> change(Principal principal,@Valid @RequestBody ChangeRequest request) { accounts.change(UUID.fromString(principal.getName()),request.currentPassword(),request.password()); return ApiResponse.success(null,"Password changed. Sign in again"); }
+    @PostMapping("/api/account/sessions/revoke-all")
+    @io.swagger.v3.oas.annotations.Operation(summary="Sign out all devices",description="Increments credential version and revokes all active access and refresh tokens for the authenticated user.")
+    public ApiResponse<Void> revokeAllSessions(Principal principal) { accounts.revokeAllSessions(UUID.fromString(principal.getName())); return ApiResponse.success(null,"All sessions revoked. Sign in again"); }
 }

@@ -43,13 +43,21 @@ class JobTemplateUseCaseTest {
                 "US Role", "Staff Dev", "Desc", "Bangkok", null, null, "usd", null, null));
         assertThat(usd.location()).isEqualTo("Bangkok");
         assertThat(usd.salaryCurrency()).isEqualTo("USD");
+
+        JobTemplateView blankCurr = useCase.create(employerId, new CreateJobTemplateCommand(
+                "No Loc", "Staff Dev", "Desc", null, null, null, "   ", null, null));
+        assertThat(blankCurr.location()).isNull();
+        assertThat(blankCurr.salaryCurrency()).isEqualTo("THB");
     }
 
     @Test
     void validatesRequiredFieldsAndMaxTemplateLimit() {
         assertThatThrownBy(() -> useCase.create(employerId, null)).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> useCase.create(employerId, new CreateJobTemplateCommand(null, "T", "D", null, null, null, null, null, null))).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> useCase.create(employerId, new CreateJobTemplateCommand(" ", "T", "D", null, null, null, null, null, null))).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> useCase.create(employerId, new CreateJobTemplateCommand("N", null, "D", null, null, null, null, null, null))).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> useCase.create(employerId, new CreateJobTemplateCommand("N", " ", "D", null, null, null, null, null, null))).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> useCase.create(employerId, new CreateJobTemplateCommand("N", "T", null, null, null, null, null, null, null))).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> useCase.create(employerId, new CreateJobTemplateCommand("N", "T", " ", null, null, null, null, null, null))).isInstanceOf(DomainException.class);
 
         when(port.countByEmployer(employerId)).thenReturn(25L);

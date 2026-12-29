@@ -57,6 +57,11 @@ public class AccountSecurityUseCase {
         if (!passwords.matches(current,user.passwordHash())) throw new DomainException("Current password is incorrect");
         savePassword(user,replacement);
     }
+    public void revokeAllSessions(UUID id) {
+        var user=accounts.lockUser(id);
+        if (user.banned()) throw new DomainException("Account unavailable");
+        accounts.revokeSessions(user.id());
+    }
     private void savePassword(User user,String password) {
         if (user.banned()) throw new DomainException("Account unavailable");
         users.save(new User(user.id(),user.email(),passwords.encode(password),user.role(),user.banned(),user.createdAt()));

@@ -8,6 +8,7 @@ export interface ApiEndpointContract {
 export const API_ENDPOINTS: readonly ApiEndpointContract[] = [
   { method: 'POST', path: '/api/account/password', controller: 'AccountSecurityController' },
   { method: 'GET', path: '/api/account/security', controller: 'AccountSecurityController' },
+  { method: 'POST', path: '/api/account/sessions/revoke-all', controller: 'AccountSecurityController' },
   { method: 'POST', path: '/api/account/verification', controller: 'AccountSecurityController' },
   { method: 'GET', path: '/api/admin/applications', controller: 'AdminController' },
   { method: 'DELETE', path: '/api/admin/applications/{id}', controller: 'AdminController' },

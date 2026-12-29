@@ -1,5 +1,5 @@
 {
-  "endpointCount": 141,
+  "endpointCount": 142,
   "endpoints": [
     {
       "method": "POST",
@@ -9,6 +9,11 @@
     {
       "method": "GET",
       "path": "/api/account/security",
+      "controller": "AccountSecurityController"
+    },
+    {
+      "method": "POST",
+      "path": "/api/account/sessions/revoke-all",
       "controller": "AccountSecurityController"
     },
     {

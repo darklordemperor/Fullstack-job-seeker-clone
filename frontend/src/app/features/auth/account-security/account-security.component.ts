@@ -63,6 +63,15 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
             }
             <button type="submit" class="min-h-11 rounded bg-blue-800 px-5 py-3 font-bold text-white disabled:opacity-50" [disabled]="form.invalid||store.busy()||(mode!=='forgot'&&password!==confirm)||(mode==='reset'&&!token)">{{ store.busy()?language.text('Working…','กำลังดำเนินการ…'):mode==='forgot'?language.text('Send recovery email','ส่งอีเมลกู้คืน'):language.text('Save new password','บันทึกรหัสผ่านใหม่') }}</button>
           </form>
+          @if(mode==='security'){
+            <section class="card-surface mt-6 p-6">
+              <h2 class="font-bold">{{ language.text('Active sessions', 'เซสชันที่เข้าสู่ระบบอยู่') }}</h2>
+              <p class="mt-2 text-sm text-slate-600">{{ language.text('Sign out from all browsers and devices immediately. You will need to sign in again.', 'ออกจากระบบจากทุกเบราว์เซอร์และอุปกรณ์ทันที คุณจะต้องเข้าสู่ระบบใหม่อีกครั้ง') }}</p>
+              <button type="button" class="mt-4 min-h-11 rounded border border-red-300 bg-red-50 px-5 py-2.5 text-sm font-bold text-red-800 hover:bg-red-100 disabled:opacity-50" [disabled]="store.busy()" (click)="store.revokeAllSessions()">
+                {{ language.text('Sign out all devices', 'ออกจากระบบทุกอุปกรณ์') }}
+              </button>
+            </section>
+          }
         }
       }
     </main>`,

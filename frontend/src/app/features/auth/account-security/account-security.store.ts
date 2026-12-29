@@ -36,6 +36,7 @@ export const AccountSecurityStore = signalStore(
       verify(token:string){return perform(()=>repo.verify(token),language.text('Email verified. You can return to your account.','ยืนยันอีเมลแล้ว สามารถกลับไปใช้งานบัญชีได้'),true);},
       reset(token:string,password:string){return perform(()=>repo.reset(token,password),language.text('Password reset. Sign in with your new password.','ตั้งรหัสผ่านใหม่แล้ว กรุณาเข้าสู่ระบบอีกครั้ง'),true,true);},
       change(current:string,password:string){return perform(()=>repo.change(current,password),language.text('Password changed. All previous sessions have been revoked. Sign in again.','เปลี่ยนรหัสผ่านแล้ว ออกจากระบบทุกอุปกรณ์ กรุณาเข้าสู่ระบบอีกครั้ง'),true,true);},
+      revokeAllSessions(){if(!repo.revokeAllSessions)return Promise.resolve(false);return perform(()=>repo.revokeAllSessions!(),language.text('All sessions have been signed out. Please sign in again.','ออกจากระบบทุกอุปกรณ์เรียบร้อยแล้ว กรุณาเข้าสู่ระบบอีกครั้ง'),true,true);},
       dispose(){destroyed=true;++version;},
     };
   }),withHooks({onDestroy(store){store.dispose();}}),

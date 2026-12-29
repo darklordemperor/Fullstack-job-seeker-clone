@@ -64,4 +64,13 @@ class AccountSecurityUseCaseTest {
             assertThatThrownBy(()->useCase.reset(token,password)).isInstanceOf(DomainException.class).hasMessageContaining("72");
         verifyNoInteractions(accounts,passwords,users);
     }
+    @Test void revokesAllSessionsForActiveUserAndRejectsBannedUser(){
+        when(accounts.lockUser(user.id())).thenReturn(user);
+        useCase.revokeAllSessions(user.id());
+        verify(accounts).revokeSessions(user.id());
+
+        var banned=new User(user.id(),user.email(),user.passwordHash(),user.role(),true,user.createdAt());
+        when(accounts.lockUser(user.id())).thenReturn(banned);
+        assertThatThrownBy(()->useCase.revokeAllSessions(user.id())).isInstanceOf(DomainException.class).hasMessage("Account unavailable");
+    }
 }
