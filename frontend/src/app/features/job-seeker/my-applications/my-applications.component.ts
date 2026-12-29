@@ -79,6 +79,30 @@ import { LanguageService } from '../../../core/i18n/language.service';
                 <p class="mt-2 text-xs text-slate-500">{{ ('Applied' | t) }} {{ application.appliedAt | localDate:'mediumDate' }}</p></div>
                 <span class="h-fit rounded-full bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">{{ (application.status | t) }}</span>
               </div>
+              <ol class="mt-4 grid grid-cols-3 gap-2" [attr.aria-label]="language.text('Application progress', 'ความคืบหน้าใบสมัคร')">
+                @for (step of progressSteps(application.status); track step.key; let idx = $index) {
+                  <li class="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold"
+                    [class.border-blue-600]="step.state === 'current'"
+                    [class.bg-blue-50]="step.state === 'current'"
+                    [class.text-blue-900]="step.state === 'current'"
+                    [class.border-emerald-300]="step.state === 'done'"
+                    [class.bg-emerald-50]="step.state === 'done'"
+                    [class.text-emerald-800]="step.state === 'done'"
+                    [class.border-red-300]="step.state === 'terminal-negative'"
+                    [class.bg-red-50]="step.state === 'terminal-negative'"
+                    [class.text-red-800]="step.state === 'terminal-negative'"
+                    [class.border-slate-200]="step.state === 'upcoming'"
+                    [class.text-slate-400]="step.state === 'upcoming'">
+                    <span class="grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold"
+                      [class.bg-blue-700]="step.state === 'current'"
+                      [class.text-white]="step.state === 'current' || step.state === 'done' || step.state === 'terminal-negative'"
+                      [class.bg-emerald-600]="step.state === 'done'"
+                      [class.bg-red-700]="step.state === 'terminal-negative'"
+                      [class.bg-slate-200]="step.state === 'upcoming'">{{ idx + 1 }}</span>
+                    <span class="truncate">{{ step.label | t }}</span>
+                  </li>
+                }
+              </ol>
               <button class="mt-4 text-sm font-semibold text-blue-800 underline" (click)="showHistory(application.id)">{{ ('View status history' | t) }}</button>
               <a routerLink="/job-seeker/messages" [queryParams]="{applicationId:application.id}" class="ml-4 mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-blue-800 underline">{{ language.text('Messages','ข้อความ') }}</a>
               @if (canWithdraw(application.status)) { <button class="ml-4 mt-4 min-h-11 text-sm font-semibold text-red-800 underline" [disabled]="withdrawal.busy()" (click)="withdrawal.select(application)">{{ language.text('Withdraw application','ถอนใบสมัคร') }}</button> }
@@ -142,5 +166,34 @@ export class MyApplicationsComponent implements OnInit {
   protected async showHistory(id: string): Promise<void> {
     try { this.detail.set(await firstValueFrom(this.repo.application(id))); }
     catch { this.error.set('Unable to load this application history.'); }
+  }
+
+  protected progressSteps(status: string): { key: string; label: string; state: 'done' | 'current' | 'upcoming' | 'terminal-negative' }[] {
+    if (status === 'HIRED') {
+      return [
+        { key: 'submitted', label: 'SUBMITTED', state: 'done' },
+        { key: 'reviewing', label: 'REVIEWING', state: 'done' },
+        { key: 'hired', label: 'HIRED', state: 'done' },
+      ];
+    }
+    if (status === 'REJECTED' || status === 'WITHDRAWN') {
+      return [
+        { key: 'submitted', label: 'SUBMITTED', state: 'done' },
+        { key: 'reviewing', label: 'REVIEWING', state: 'done' },
+        { key: 'outcome', label: status, state: 'terminal-negative' },
+      ];
+    }
+    if (status === 'REVIEWING') {
+      return [
+        { key: 'submitted', label: 'SUBMITTED', state: 'done' },
+        { key: 'reviewing', label: 'REVIEWING', state: 'current' },
+        { key: 'outcome', label: 'HIRED', state: 'upcoming' },
+      ];
+    }
+    return [
+      { key: 'submitted', label: 'SUBMITTED', state: 'current' },
+      { key: 'reviewing', label: 'REVIEWING', state: 'upcoming' },
+      { key: 'outcome', label: 'HIRED', state: 'upcoming' },
+    ];
   }
 }
