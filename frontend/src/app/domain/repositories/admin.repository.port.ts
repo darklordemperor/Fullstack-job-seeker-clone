@@ -24,6 +24,7 @@ export interface AdminRepositoryPort {
   metricsOverview?(): Observable<PlatformOverview>;
   expireOverdueJobs?(): Observable<{ closedCount: number }>;
   recoverStuckEmails?(): Observable<{ requeuedCount: number }>;
+  sendTestEmail?(): Observable<{ outboxId: string }>;
   users(): Observable<User[]>;
   applications(): Observable<JobApplication[]>;
   banUser(id: string, reason: string): Observable<void>;

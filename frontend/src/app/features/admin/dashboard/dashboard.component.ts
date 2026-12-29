@@ -120,6 +120,9 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
                 <p class="mt-1 text-xs text-slate-500">{{ language.text('Live queue, expiration, and 7-day activity counters', 'คิวอีเมล งานหมดอายุ และสถิติย้อนหลัง 7 วัน') }}</p>
               </div>
               <div class="flex flex-wrap gap-2">
+                <button type="button" class="rounded border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 disabled:opacity-50" [disabled]="expiring()" (click)="sendDiagnosticEmail()">
+                  {{ language.text('Send test email', 'ส่งอีเมลทดสอบ') }}
+                </button>
                 <button type="button" class="rounded border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-900 disabled:opacity-50" [disabled]="expiring()" (click)="recoverEmails()">
                   {{ language.text('Recover stuck emails', 'กู้คืนอีเมลที่ค้าง') }}
                 </button>
@@ -161,6 +164,21 @@ export class AdminDashboardComponent implements OnInit {
     }
     catch { this.error.set(true); this.stats.set(null); }
     finally { this.loading.set(false); }
+  }
+
+  protected async sendDiagnosticEmail(): Promise<void> {
+    if (!this.repository.sendTestEmail || this.expiring()) return;
+    this.expiring.set(true);
+    this.expireNotice.set('');
+    try {
+      const res = await firstValueFrom(this.repository.sendTestEmail());
+      this.expireNotice.set(this.language.text(`Test email queued (${res.outboxId.slice(0, 8)}).`, `คิวอีเมลทดสอบแล้ว (${res.outboxId.slice(0, 8)})`));
+      if (this.repository.metricsOverview) {
+        this.overview.set(await firstValueFrom(this.repository.metricsOverview()).catch(() => this.overview()));
+      }
+    } finally {
+      this.expiring.set(false);
+    }
   }
 
   protected async recoverEmails(): Promise<void> {

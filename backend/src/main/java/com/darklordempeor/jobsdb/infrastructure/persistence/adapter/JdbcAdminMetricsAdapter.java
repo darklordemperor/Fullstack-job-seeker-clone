@@ -2,6 +2,7 @@ package com.darklordempeor.jobsdb.infrastructure.persistence.adapter;
 
 import com.darklordempeor.jobsdb.application.model.AdminMetricsModels.PlatformOverview;
 import com.darklordempeor.jobsdb.application.port.AdminMetricsPort;
+import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -33,6 +34,19 @@ public class JdbcAdminMetricsAdapter implements AdminMetricsPort {
                 set state = 'QUEUED', lease_id = null, lease_until = null, next_attempt_at = now()
                 where state = 'SENDING' and lease_until is not null and lease_until < now() and body is not null
                 """);
+    }
+
+    @Override
+    public UUID queueDiagnosticEmail(UUID adminUserId) {
+        String email = jdbc.queryForObject("select email from users where id = ?", String.class, adminUserId);
+        UUID outboxId = UUID.randomUUID();
+        jdbc.update(
+                """
+                insert into email_outbox (id, user_id, purpose, recipient, subject, body, state, attempts, next_attempt_at, expires_at)
+                values (?, ?, 'ADMIN_DIAGNOSTIC', ?, 'JobsDB SMTP Diagnostic Test', 'This is a diagnostic test email queued from the Admin Dashboard.', 'QUEUED', 0, now(), now() + interval '1 hour')
+                """,
+                outboxId, adminUserId, email);
+        return outboxId;
     }
 
     private long count(String sql) {
