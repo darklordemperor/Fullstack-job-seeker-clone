@@ -10,6 +10,24 @@ export interface CompanyHighlights {
   updatedAt: string | null;
 }
 
+export interface CompanyReviewItem {
+  id: string;
+  employerId: string;
+  rating: number;
+  title: string;
+  pros: string | null;
+  cons: string | null;
+  createdAt: string;
+  mine: boolean;
+}
+
+export interface CompanyReviewsSummary {
+  employerId: string;
+  averageRating: number;
+  reviewCount: number;
+  reviews: CompanyReviewItem[];
+}
+
 export interface CompanyRepositoryPort {
   directory(query:string,page:number):Observable<PagedResponse<CompanyCard>>;
   profile(id:string):Observable<PublicCompany>;
@@ -21,4 +39,7 @@ export interface CompanyRepositoryPort {
   follow(id:string,alertsEnabled:boolean):Observable<CompanyFollow>;
   unfollow(id:string):Observable<void>;
   following(page:number):Observable<PagedResponse<FollowedCompany>>;
+  reviews?(id:string):Observable<CompanyReviewsSummary>;
+  saveReview?(id:string, payload: { rating: number; title: string; pros?: string; cons?: string }):Observable<CompanyReviewItem>;
+  deleteReview?(id:string):Observable<void>;
 }

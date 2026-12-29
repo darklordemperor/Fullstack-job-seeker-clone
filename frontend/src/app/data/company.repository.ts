@@ -1,7 +1,7 @@
 import { Injectable,inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { map } from 'rxjs';
-import { CompanyHighlights, CompanyRepositoryPort } from '../domain/repositories/company.repository.port';
+import { CompanyHighlights, CompanyRepositoryPort, CompanyReviewItem, CompanyReviewsSummary } from '../domain/repositories/company.repository.port';
 import { CompanyCard,PublicCompany,CompanyFollow,FollowedCompany } from '../domain/company.model';
 import { Job } from '../domain/job.model';
 import { PagedResponse } from '../domain/page.model';
@@ -20,4 +20,7 @@ export class CompanyRepository implements CompanyRepositoryPort {
   follow(id:string,alertsEnabled:boolean){return this.http.put<ApiResponse<CompanyFollow>>(`${this.api}/job-seeker/companies/${encodeURIComponent(id)}/follow`,{alertsEnabled}).pipe(map(value=>value.data));}
   unfollow(id:string){return this.http.delete<ApiResponse<void>>(`${this.api}/job-seeker/companies/${encodeURIComponent(id)}/follow`).pipe(map(value=>value.data));}
   following(page:number){return this.http.get<ApiResponse<PagedResponse<FollowedCompany>>>(`${this.api}/job-seeker/following`,{params:{page,size:12}}).pipe(map(value=>value.data));}
+  reviews(id:string){return this.http.get<ApiResponse<CompanyReviewsSummary>>(`${this.api}/companies/${encodeURIComponent(id)}/reviews`).pipe(map(value=>value.data));}
+  saveReview(id:string, payload: { rating: number; title: string; pros?: string; cons?: string }){return this.http.put<ApiResponse<CompanyReviewItem>>(`${this.api}/job-seeker/companies/${encodeURIComponent(id)}/reviews`, payload).pipe(map(value=>value.data));}
+  deleteReview(id:string){return this.http.delete<ApiResponse<void>>(`${this.api}/job-seeker/companies/${encodeURIComponent(id)}/reviews`).pipe(map(()=>undefined));}
 }
