@@ -21,6 +21,7 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
           <p class="mt-2 text-sm text-slate-600">{{ ('Monitor platform usage, users, and job activity.' | t) }}</p>
         </div>
         <div class="flex flex-wrap gap-3">
+          <a routerLink="/admin/reports" class="rounded-md border border-red-200 bg-red-50 px-5 py-3 text-sm font-bold text-red-900">{{ language.text('Job reports', 'รายงานประกาศงาน') }}</a>
           <a routerLink="/admin/audit" class="rounded-md border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-bold text-blue-900">{{ language.text('Audit explorer', 'ตรวจสอบประวัติระบบ') }}</a>
           <a routerLink="/jobs" class="rounded-md border border-slate-300 px-5 py-3 text-sm font-bold">{{ ('Browse jobs' | t) }}</a>
         </div>

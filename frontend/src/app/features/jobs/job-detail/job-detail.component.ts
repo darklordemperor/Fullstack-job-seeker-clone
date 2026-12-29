@@ -1,12 +1,15 @@
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, effect, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Meta, Title } from '@angular/platform-browser';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, map, of, startWith, switchMap, Subject } from 'rxjs';
-import { JOB_REPOSITORY } from '../../../core/di/repository.tokens';
+import { catchError, firstValueFrom, map, of, startWith, switchMap, Subject } from 'rxjs';
+import { JOB_REPORT_REPOSITORY, JOB_REPOSITORY } from '../../../core/di/repository.tokens';
+import { SessionService } from '../../../core/auth/session.service';
+import { JobReportReason } from '../../../domain/repositories/job-report.repository.port';
 import { Job } from '../../../domain/job.model';
 import { SalaryRangePipe } from '../../../shared/pipes/salary-range.pipe';
 import { JobActionsComponent } from '../job-actions.component';
@@ -17,7 +20,7 @@ import { jobAttributeLabel } from '../../../shared/ui/job-arrangement-fields.com
 
 interface DetailState { job: Job | null; loading: boolean; error: string }
 @Component({
-  selector: 'app-job-detail', standalone: true, imports: [TranslatePipe,SalaryRangePipe, JobActionsComponent, RouterLink, SkeletonComponent],
+  selector: 'app-job-detail', standalone: true, imports: [TranslatePipe, FormsModule, SalaryRangePipe, JobActionsComponent, RouterLink, SkeletonComponent],
   template: `
     <main class="shell max-w-3xl py-8">
       <a routerLink="/jobs" class="text-sm font-semibold text-blue-800">{{ ('← Browse jobs' | t) }}</a>
@@ -65,8 +68,42 @@ interface DetailState { job: Job | null; loading: boolean; error: string }
                 <button type="button" class="rounded-lg border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" (click)="printPage()">
                   {{ language.text('Print', 'พิมพ์') }}
                 </button>
+                @if (isSignedIn()) {
+                  <button type="button" class="rounded-lg border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-50" (click)="toggleReportForm()">
+                    {{ language.text('Report job', 'รายงานงานนี้') }}
+                  </button>
+                }
               </div>
             </div>
+            @if (reportOpen()) {
+              <div class="mt-4 rounded-lg border border-red-200 bg-red-50/60 p-4 space-y-3">
+                <p class="text-sm font-bold text-red-900">{{ language.text('Report this job listing', 'แจ้งรายงานประกาศงานไม่เหมาะสม') }}</p>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <select class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" [ngModel]="reportReason()" (ngModelChange)="reportReason.set($event)">
+                    <option value="SPAM">{{ language.text('Spam or duplicate', 'สแปมหรือประกาศซ้ำ') }}</option>
+                    <option value="SCAM">{{ language.text('Suspected scam', 'ต้องสงสัยว่าหลอกลวง') }}</option>
+                    <option value="INACCURATE">{{ language.text('Inaccurate details', 'ข้อมูลไม่ถูกต้อง') }}</option>
+                    <option value="OFFENSIVE">{{ language.text('Offensive content', 'เนื้อหาไม่เหมาะสม') }}</option>
+                    <option value="OTHER">{{ language.text('Other', 'อื่นๆ') }}</option>
+                  </select>
+                  <input type="text" class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" [placeholder]="language.text('Additional details (optional)', 'รายละเอียดเพิ่มเติม (ไม่บังคับ)')" [ngModel]="reportDetails()" (ngModelChange)="reportDetails.set($event)" />
+                </div>
+                <div class="flex items-center gap-3">
+                  <button type="button" class="rounded-md bg-red-700 px-4 py-1.5 text-xs font-bold text-white disabled:opacity-50" [disabled]="reportSubmitting()" (click)="submitReport(job.id)">
+                    {{ language.text('Submit report', 'ส่งรายงาน') }}
+                  </button>
+                  <button type="button" class="text-xs font-semibold text-slate-600 underline" (click)="reportOpen.set(false)">
+                    {{ language.text('Cancel', 'ยกเลิก') }}
+                  </button>
+                </div>
+              </div>
+            }
+            @if (reportMessage()) {
+              <p role="status" class="mt-3 text-xs font-semibold text-emerald-700">{{ reportMessage() }}</p>
+            }
+            @if (reportError()) {
+              <p role="alert" class="mt-3 text-xs font-semibold text-red-700">{{ reportError() }}</p>
+            }
             <h2 class="mt-8 text-lg font-bold">{{ ('About this opportunity' | t) }}</h2>
             <p class="mt-4 whitespace-pre-line text-sm leading-7 text-slate-700">{{ job.description }}</p></section>
         </article>
@@ -76,6 +113,8 @@ interface DetailState { job: Job | null; loading: boolean; error: string }
 export class JobDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly jobs = inject(JOB_REPOSITORY);
+  private readonly jobReports = inject(JOB_REPORT_REPOSITORY, { optional: true });
+  private readonly session = inject(SessionService, { optional: true });
   protected readonly language=inject(LanguageService);
   private readonly recentJobs = inject(RecentlyViewedJobsService);
   private readonly titleService = inject(Title);
@@ -83,6 +122,12 @@ export class JobDetailComponent {
   private readonly doc = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly copied = signal(false);
+  protected readonly reportOpen = signal(false);
+  protected readonly reportReason = signal<JobReportReason>('SPAM');
+  protected readonly reportDetails = signal('');
+  protected readonly reportSubmitting = signal(false);
+  protected readonly reportMessage = signal('');
+  protected readonly reportError = signal('');
   protected label(value:string|null|undefined):string{return jobAttributeLabel(value,this.language);}
   protected readonly retry = new Subject<void>();
   protected readonly state = toSignal(this.route.paramMap.pipe(
@@ -157,5 +202,37 @@ export class JobDetailComponent {
 
   protected printPage(): void {
     this.doc.defaultView?.print?.();
+  }
+
+  protected isSignedIn(): boolean {
+    return typeof this.session?.current === 'function' && !!this.session.current();
+  }
+
+  protected toggleReportForm(): void {
+    this.reportOpen.update((v) => !v);
+    this.reportMessage.set('');
+    this.reportError.set('');
+  }
+
+  protected async submitReport(jobId: string): Promise<void> {
+    if (!this.jobReports || this.reportSubmitting()) return;
+    this.reportSubmitting.set(true);
+    this.reportMessage.set('');
+    this.reportError.set('');
+    try {
+      await firstValueFrom(this.jobReports.submitReport(jobId, this.reportReason(), this.reportDetails()));
+      this.reportOpen.set(false);
+      this.reportDetails.set('');
+      this.reportMessage.set(this.language.text('Thank you. Your report has been submitted for admin review.', 'ขอบคุณ ส่งรายงานให้ผู้ดูแลระบบตรวจสอบเรียบร้อยแล้ว'));
+    } catch (err) {
+      const status = (err as HttpErrorResponse)?.status;
+      this.reportError.set(
+        status === 409
+          ? this.language.text('You have already reported this job.', 'คุณได้รายงานประกาศงานนี้ไปแล้ว')
+          : this.language.text('Unable to submit report right now.', 'ไม่สามารถส่งรายงานได้ในขณะนี้'),
+      );
+    } finally {
+      this.reportSubmitting.set(false);
+    }
   }
 }
