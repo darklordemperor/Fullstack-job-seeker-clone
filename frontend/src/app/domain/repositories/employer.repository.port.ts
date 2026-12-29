@@ -21,4 +21,5 @@ export interface EmployerRepositoryPort {
   exportApplicantsCsv?(jobId: string, status?: string): Observable<Blob>;
   cloneJob?(id: string): Observable<Job>;
   renewJob?(id: string, days?: number): Observable<Job>;
+  expiringSoonJobIds?(days?: number): Observable<string[]>;
 }

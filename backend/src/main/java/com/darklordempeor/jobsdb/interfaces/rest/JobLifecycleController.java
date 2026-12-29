@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,6 +43,16 @@ public class JobLifecycleController {
             @PathVariable UUID jobId,
             @RequestParam(defaultValue = "30") int days) {
         return ApiResponse.success(assembler.toResponse(lifecycle.renewJob(UUID.fromString(principal.getName()), jobId, days)), "Job renewed");
+    }
+
+    @GetMapping("/api/employer/jobs/expiring-soon")
+    @Operation(summary = "List IDs of employer's active jobs expiring within 1..30 days")
+    public ApiResponse<List<UUID>> expiringSoon(
+            Principal principal,
+            @RequestParam(defaultValue = "7") int days) {
+        return ApiResponse.success(
+                lifecycle.listExpiringSoonJobIds(UUID.fromString(principal.getName()), days),
+                "Expiring jobs loaded");
     }
 
     @GetMapping("/api/employer/jobs/{jobId}/expiration")

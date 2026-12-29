@@ -1,5 +1,5 @@
 {
-  "endpointCount": 152,
+  "endpointCount": 153,
   "endpoints": [
     {
       "method": "POST",
@@ -395,6 +395,11 @@
       "method": "GET",
       "path": "/api/employer/jobs/{jobId}/tags",
       "controller": "ApplicantTagNoteController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/employer/jobs/expiring-soon",
+      "controller": "JobLifecycleController"
     },
     {
       "method": "GET",

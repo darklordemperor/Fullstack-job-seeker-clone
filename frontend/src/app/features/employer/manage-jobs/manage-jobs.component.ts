@@ -36,11 +36,22 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
       }
       @if (error()) { <p class="mt-6 text-red-700" role="alert">{{ ('Unable to load jobs.' | t) }} <button class="underline" (click)="loadJobs()">{{ ('Retry' | t) }}</button></p> }
       @if (!loading() && !error() && jobs().length === 0) { <p class="mt-6">{{ ('No jobs yet.' | t) }} <a routerLink="/employer/post-job" class="underline">{{ ('Post your first job' | t) }}</a></p> }
+      @if (expiringIds().size > 0) {
+        <section role="status" class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          <strong>{{ language.text(expiringIds().size + ' job(s) expiring within 7 days.', 'มีประกาศงาน ' + expiringIds().size + ' รายการที่จะหมดอายุภายใน 7 วัน') }}</strong>
+          <span class="ml-2 text-xs">{{ language.text('Use "Renew 30d" to keep them active.', 'กด "ต่ออายุ 30 วัน" เพื่อเปิดรับสมัครต่อ') }}</span>
+        </section>
+      }
       <div class="mt-6 grid gap-4">
         @for (job of jobs(); track job.id) {
           <article class="card-surface flex items-center justify-between p-5">
             <div>
-              <h2 class="font-bold">{{ job.title }}</h2>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="font-bold">{{ job.title }}</h2>
+                @if (expiringIds().has(job.id)) {
+                  <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">{{ language.text('Expiring soon', 'ใกล้หมดอายุ') }}</span>
+                }
+              </div>
               <p class="mt-1 text-sm text-slate-600">{{ (job.applicants | localNumber) }} {{ ('applicants ·' | t) }} {{ (job.status | t) }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
@@ -65,6 +76,7 @@ export class ManageJobsComponent implements OnInit {
   private readonly toast = inject(ToastService);
   protected readonly language = inject(LanguageService);
   protected readonly jobs = signal<Job[]>([]);
+  protected readonly expiringIds = signal<Set<string>>(new Set());
   protected readonly error = signal(false);
   protected readonly loading = signal(false);
 
@@ -106,7 +118,13 @@ export class ManageJobsComponent implements OnInit {
 
   protected async loadJobs(): Promise<void> {
     this.loading.set(true); this.error.set(false);
-    try { this.jobs.set(await firstValueFrom(this.repository.jobs())); }
+    try {
+      this.jobs.set(await firstValueFrom(this.repository.jobs()));
+      if (this.repository.expiringSoonJobIds) {
+        const ids = await firstValueFrom(this.repository.expiringSoonJobIds(7)).catch(() => []);
+        this.expiringIds.set(new Set(ids));
+      }
+    }
     catch { this.error.set(true); this.jobs.set([]); }
     finally { this.loading.set(false); }
   }

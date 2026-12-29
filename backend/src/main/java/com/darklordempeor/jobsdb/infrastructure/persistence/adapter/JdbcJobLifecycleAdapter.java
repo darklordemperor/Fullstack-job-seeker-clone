@@ -3,6 +3,7 @@ package com.darklordempeor.jobsdb.infrastructure.persistence.adapter;
 import com.darklordempeor.jobsdb.application.port.JobLifecyclePort;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -40,5 +41,18 @@ public class JdbcJobLifecycleAdapter implements JobLifecyclePort {
                     return ts == null ? null : ts.toInstant();
                 },
                 jobId).stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    @Override
+    public List<UUID> findExpiringSoonJobIds(UUID employerId, Instant now, Instant cutoff) {
+        return jdbc.query(
+                """
+                select id from jobs
+                where employer_id = ? and status = 'ACTIVE'
+                  and expires_at is not null and expires_at > ? and expires_at <= ?
+                order by expires_at asc
+                """,
+                (rs, rowNum) -> rs.getObject("id", UUID.class),
+                employerId, Timestamp.from(now), Timestamp.from(cutoff));
     }
 }

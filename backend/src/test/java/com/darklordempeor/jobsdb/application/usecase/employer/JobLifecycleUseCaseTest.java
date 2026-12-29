@@ -56,6 +56,9 @@ class JobLifecycleUseCaseTest {
         when(port.getExpiration(jobId)).thenReturn(Optional.of(NOW.plus(Duration.ofDays(30))));
         assertEquals(Optional.of(NOW.plus(Duration.ofDays(30))), useCase.getExpiration(employerId, jobId));
 
+        when(port.findExpiringSoonJobIds(employerId, NOW, NOW.plus(Duration.ofDays(7)))).thenReturn(java.util.List.of(jobId));
+        assertEquals(java.util.List.of(jobId), useCase.listExpiringSoonJobIds(employerId, 7));
+
         when(port.closeExpiredActiveJobs(NOW)).thenReturn(3);
         assertEquals(3, useCase.closeExpiredJobs());
         when(port.closeExpiredActiveJobs(NOW)).thenReturn(0);

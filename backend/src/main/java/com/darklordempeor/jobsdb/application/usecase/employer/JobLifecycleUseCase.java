@@ -10,6 +10,7 @@ import com.darklordempeor.jobsdb.domain.repository.JobRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -83,6 +84,13 @@ public class JobLifecycleUseCase {
     public Optional<Instant> getExpiration(UUID employerId, UUID jobId) {
         ownedJob(employerId, jobId);
         return lifecycle.getExpiration(jobId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<UUID> listExpiringSoonJobIds(UUID employerId, int days) {
+        int clamped = Math.max(1, Math.min(30, days));
+        Instant now = Instant.now(clock);
+        return lifecycle.findExpiringSoonJobIds(employerId, now, now.plus(Duration.ofDays(clamped)));
     }
 
     @Scheduled(fixedDelayString = "${jobs.expiration.poll-ms:60000}")
