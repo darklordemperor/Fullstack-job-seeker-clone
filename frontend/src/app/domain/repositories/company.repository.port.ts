@@ -14,6 +14,8 @@ export interface CompanyRepositoryPort {
   directory(query:string,page:number):Observable<PagedResponse<CompanyCard>>;
   profile(id:string):Observable<PublicCompany>;
   highlights?(id:string):Observable<CompanyHighlights>;
+  ownHighlights?():Observable<CompanyHighlights>;
+  saveHighlights?(payload: Omit<CompanyHighlights, 'updatedAt'>):Observable<CompanyHighlights>;
   jobs(id:string,page:number):Observable<PagedResponse<Job>>;
   state(id:string):Observable<CompanyFollow>;
   follow(id:string,alertsEnabled:boolean):Observable<CompanyFollow>;
