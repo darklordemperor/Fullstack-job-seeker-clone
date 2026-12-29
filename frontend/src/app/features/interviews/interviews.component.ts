@@ -3,7 +3,7 @@ import { SystemMessagePipe } from '../../core/i18n/system-message.pipe';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { LocaleNumberPipe } from '../../core/i18n/locale-number.pipe';
 import { LocaleDatePipe } from '../../core/i18n/locale-date.pipe';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, computed, OnInit, inject, signal } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -32,8 +32,31 @@ import { InterviewsStore } from './interviews.store';
       <div class="my-6 flex flex-wrap items-center gap-3">
         <button type="button" [disabled]="store.busy()" [attr.aria-pressed]="store.upcoming()" class="rounded-lg border px-4 py-3 text-sm font-semibold" [class.bg-blue-50]="store.upcoming()" (click)="store.load(viewer,0,true)">{{ ('Upcoming' | t) }}</button>
         <button type="button" [disabled]="store.busy()" [attr.aria-pressed]="!store.upcoming()" class="rounded-lg border px-4 py-3 text-sm font-semibold" [class.bg-blue-50]="!store.upcoming()" (click)="store.load(viewer,0,false)">{{ ('All interviews' | t) }}</button>
+        <select class="w-auto rounded-lg border px-3 py-3 text-sm font-semibold" [attr.aria-label]="language.text('Filter by status', 'กรองตามสถานะ')" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
+          <option value="ALL">{{ language.text('All statuses', 'ทุกสถานะ') }}</option>
+          <option value="PROPOSED">{{ ('PROPOSED' | t) }}</option>
+          <option value="CONFIRMED">{{ ('CONFIRMED' | t) }}</option>
+          <option value="COMPLETED">{{ ('COMPLETED' | t) }}</option>
+          <option value="CANCELLED">{{ ('CANCELLED' | t) }}</option>
+        </select>
         <button type="button" [disabled]="store.busy()" class="ml-auto rounded-lg px-4 py-3 text-sm font-semibold text-blue-800" (click)="reload()">{{ ('Refresh' | t) }}</button>
       </div>
+      @if (store.items().length > 0) {
+        <div class="mb-5 grid grid-cols-3 gap-3 text-center text-xs">
+          <div class="rounded-lg border border-blue-200 bg-blue-50/70 p-3">
+            <p class="font-semibold text-blue-800">{{ language.text('Today', 'วันนี้') }}</p>
+            <p class="mt-1 text-lg font-bold text-blue-950">{{ scheduleCounts().today | localNumber }}</p>
+          </div>
+          <div class="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+            <p class="font-semibold text-emerald-800">{{ language.text('Upcoming', 'กำลังจะมาถึง') }}</p>
+            <p class="mt-1 text-lg font-bold text-emerald-950">{{ scheduleCounts().upcoming | localNumber }}</p>
+          </div>
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <p class="font-semibold text-slate-600">{{ language.text('Past', 'ที่ผ่านมา') }}</p>
+            <p class="mt-1 text-lg font-bold text-slate-900">{{ scheduleCounts().past | localNumber }}</p>
+          </div>
+        </div>
+      }
       @if (store.notice()) { <p role="status" class="mb-4 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-900">{{ (store.notice() | t) }}</p> }
       @if (store.actionError() && !editorOpen()) { <p role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">{{ (store.actionError() | systemMessage) }}</p> }
       @if (store.loading()) {
@@ -65,11 +88,15 @@ import { InterviewsStore } from './interviews.store';
         <section role="alert" class="card-surface p-8 text-center"><p class="text-red-800">{{ (store.error() | systemMessage) }}</p><button class="mt-4 rounded border px-5 py-3" (click)="reload()">{{ ('Retry' | t) }}</button></section>
       } @else {
         <section class="grid gap-5">
-          @for (item of store.items(); track item.id) {
+          @for (item of visibleItems(); track item.id) {
             <article class="card-surface min-w-0 p-5 sm:p-6">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0 break-words"><h2 class="text-xl font-bold">{{ item.jobTitle }}</h2><p class="mt-1 text-sm text-slate-600">{{ isEmployer ? item.candidateName : item.companyName }}</p></div>
-                <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">{{ (item.status | t) }}</span><span class="text-xs font-semibold text-slate-600">{{ ('Round' | t) }} {{ (item.round | localNumber) }}</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">{{ scheduleBucketLabel(item) }}</span>
+                  <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-800">{{ (item.status | t) }}</span>
+                  <span class="text-xs font-semibold text-slate-600">{{ ('Round' | t) }} {{ (item.round | localNumber) }}</span>
+                </div>
               </div>
               <p class="mt-4 text-sm font-semibold">{{ item.mode === 'ONLINE' ? (('Online interview' | t)) : (('In-person interview' | t)) }}</p>
               @if (item.mode === 'ONLINE') { <a [href]="item.location" target="_blank" rel="noopener noreferrer" class="mt-1 block break-all text-sm underline">{{ item.location }}</a> }
@@ -195,6 +222,24 @@ export class InterviewsComponent implements OnInit {
   protected readonly slots = signal([{ start: '', end: '' }]);
   protected readonly formError = signal('');
   protected readonly confirmAction = signal<{ item: Interview; action: InterviewAction } | null>(null);
+  protected readonly statusFilter = signal<string>('ALL');
+  protected readonly visibleItems = computed(() => {
+    const status = this.statusFilter();
+    const items = this.store.items();
+    return status === 'ALL' ? items : items.filter((item) => item.status === status);
+  });
+  protected readonly scheduleCounts = computed(() => {
+    let today = 0;
+    let upcoming = 0;
+    let past = 0;
+    for (const item of this.store.items()) {
+      const bucket = this.scheduleBucket(item);
+      if (bucket === 'today') today++;
+      else if (bucket === 'upcoming') upcoming++;
+      else past++;
+    }
+    return { today, upcoming, past };
+  });
   async ngOnInit(): Promise<void> {
     const interviewId = this.route.snapshot.queryParamMap.get('interviewId');
     if (interviewId) void this.store.open(this.viewer,interviewId);
@@ -212,6 +257,22 @@ export class InterviewsComponent implements OnInit {
     if (id) void this.store.open(this.viewer,id); else void this.store.load(this.viewer,this.store.page());
   }
   protected ended(item: Interview): boolean { return item.slots.some(slot => slot.id === item.selectedSlotId && Date.parse(slot.endsAt) <= Date.now()); }
+  protected scheduleBucket(item: Interview): 'today' | 'upcoming' | 'past' {
+    const primary = item.slots.find((s) => s.id === item.selectedSlotId) ?? item.slots[0];
+    if (!primary) return 'upcoming';
+    const startMs = Date.parse(primary.startsAt);
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const endOfToday = startOfToday + 86_400_000;
+    if (startMs >= startOfToday && startMs < endOfToday) return 'today';
+    return startMs >= endOfToday ? 'upcoming' : 'past';
+  }
+  protected scheduleBucketLabel(item: Interview): string {
+    const bucket = this.scheduleBucket(item);
+    if (bucket === 'today') return this.language.text('Today', 'วันนี้');
+    if (bucket === 'upcoming') return this.language.text('Upcoming', 'กำลังจะมาถึง');
+    return this.language.text('Past', 'ที่ผ่านมา');
+  }
   protected actionTitle(action: InterviewAction): string {
     return ({ accept: 'Accept this time?', decline: 'Decline this invitation?', cancel: 'Cancel this interview?', complete: 'Mark this interview completed?', 'no-show': 'Record a no-show?' })[action];
   }
