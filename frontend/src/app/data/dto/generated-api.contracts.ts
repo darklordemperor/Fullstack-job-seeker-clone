@@ -66,6 +66,8 @@ export const API_ENDPOINTS: readonly ApiEndpointContract[] = [
   { method: 'POST', path: '/api/employer/jobs/{jobId}/applicants/bulk-status', controller: 'HiringController' },
   { method: 'GET', path: '/api/employer/jobs/{jobId}/applicants/export.csv', controller: 'HiringController' },
   { method: 'GET', path: '/api/employer/jobs/{jobId}/applicants/page', controller: 'HiringController' },
+  { method: 'POST', path: '/api/employer/jobs/{jobId}/clone', controller: 'JobLifecycleController' },
+  { method: 'POST', path: '/api/employer/jobs/{jobId}/renew', controller: 'JobLifecycleController' },
   { method: 'PUT', path: '/api/employer/jobs/{jobId}/screening-questions', controller: 'ScreeningController' },
   { method: 'GET', path: '/api/employer/messages', controller: 'MessagingController' },
   { method: 'POST', path: '/api/employer/offers/{offerId}/withdraw', controller: 'OfferController' },

@@ -1,5 +1,5 @@
 {
-  "endpointCount": 124,
+  "endpointCount": 126,
   "endpoints": [
     {
       "method": "POST",
@@ -300,6 +300,16 @@
       "method": "GET",
       "path": "/api/employer/jobs/{jobId}/applicants/page",
       "controller": "HiringController"
+    },
+    {
+      "method": "POST",
+      "path": "/api/employer/jobs/{jobId}/clone",
+      "controller": "JobLifecycleController"
+    },
+    {
+      "method": "POST",
+      "path": "/api/employer/jobs/{jobId}/renew",
+      "controller": "JobLifecycleController"
     },
     {
       "method": "PUT",
