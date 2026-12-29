@@ -20,6 +20,25 @@ import { EmployerTeamStore } from './team.store';
       @if (store.error()) { <p role="alert" class="mt-5 rounded bg-red-50 p-4 text-sm text-red-800">{{ store.error() }}</p> }
       @if (store.notice()) { <p role="status" class="mt-5 rounded bg-emerald-50 p-4 text-sm text-emerald-900">{{ store.notice() }}</p> }
 
+      @if (store.invitations().length) {
+        <section class="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5">
+          <h2 class="text-sm font-bold text-amber-900">{{ language.text('Pending team invitations', 'คำเชิญเข้าร่วมทีมที่รอตอบรับ') }}</h2>
+          <ul class="mt-3 grid gap-3">
+            @for (inv of store.invitations(); track inv.id) {
+              <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white px-4 py-3 text-sm">
+                <div>
+                  <p class="font-semibold text-slate-900">{{ inv.role }}</p>
+                  <p class="text-xs text-slate-500">{{ language.text('Invited', 'เชิญเมื่อ') }} {{ inv.invitedAt | localDate:'mediumDate' }}</p>
+                </div>
+                <button type="button" class="rounded-md bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:opacity-50" [disabled]="store.saving()" (click)="store.accept(inv.id)">
+                  {{ language.text('Accept invitation', 'ยอมรับคำเชิญ') }}
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
       <form class="card-surface mt-6 grid gap-4 p-6 sm:grid-cols-[1fr_auto_auto]" (ngSubmit)="invite()">
         <label class="grid gap-1 text-sm font-semibold">{{ language.text('Colleague email', 'อีเมลสมาชิกในทีม') }}
           <input type="email" name="email" required class="rounded-md border border-slate-300 px-3 py-2.5 text-sm" [placeholder]="language.text('recruiter@company.com', 'recruiter@company.com')" [ngModel]="email()" (ngModelChange)="email.set($event)" />

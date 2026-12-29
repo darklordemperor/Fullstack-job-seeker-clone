@@ -6,6 +6,7 @@ import { EmployerTeamMember, EmployerTeamRole } from '../../../domain/employer-t
 
 interface TeamState {
   members: EmployerTeamMember[];
+  invitations: EmployerTeamMember[];
   loading: boolean;
   saving: boolean;
   error: string;
@@ -13,17 +14,35 @@ interface TeamState {
 }
 
 export const EmployerTeamStore = signalStore(
-  withState<TeamState>({ members: [], loading: false, saving: false, error: '', notice: '' }),
+  withState<TeamState>({ members: [], invitations: [], loading: false, saving: false, error: '', notice: '' }),
   withMethods((store, repo = inject(EMPLOYER_TEAM_REPOSITORY)) => ({
     async load(): Promise<void> {
       patchState(store, { loading: true, error: '' });
       try {
-        const members = await firstValueFrom(repo.listMembers());
-        patchState(store, { members });
+        const [members, invitations] = await Promise.all([
+          firstValueFrom(repo.listMembers()),
+          repo.myPendingInvitations ? firstValueFrom(repo.myPendingInvitations()).catch(() => []) : Promise.resolve([]),
+        ]);
+        patchState(store, { members, invitations });
       } catch (err) {
         patchState(store, { error: err instanceof Error ? err.message : 'Unable to load team members.' });
       } finally {
         patchState(store, { loading: false });
+      }
+    },
+    async accept(memberId: string): Promise<void> {
+      if (store.saving()) return;
+      patchState(store, { saving: true, error: '', notice: '' });
+      try {
+        await firstValueFrom(repo.acceptInvitation(memberId));
+        patchState(store, {
+          invitations: store.invitations().filter(inv => inv.id !== memberId),
+          notice: 'Invitation accepted.',
+        });
+      } catch (err) {
+        patchState(store, { error: err instanceof Error ? err.message : 'Unable to accept invitation.' });
+      } finally {
+        patchState(store, { saving: false });
       }
     },
     async invite(email: string, role: Exclude<EmployerTeamRole, 'OWNER'>): Promise<boolean> {
