@@ -12,6 +12,7 @@ import { SalaryRangePipe } from '../../../shared/pipes/salary-range.pipe';
 import { JobActionsComponent } from '../job-actions.component';
 import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 import { LanguageService } from '../../../core/i18n/language.service';
+import { RecentlyViewedJobsService } from '../../../core/jobs/recently-viewed-jobs.service';
 import { jobAttributeLabel } from '../../../shared/ui/job-arrangement-fields.component';
 
 interface DetailState { job: Job | null; loading: boolean; error: string }
@@ -64,6 +65,7 @@ export class JobDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly jobs = inject(JOB_REPOSITORY);
   private readonly language=inject(LanguageService);
+  private readonly recentJobs = inject(RecentlyViewedJobsService);
   private readonly titleService = inject(Title);
   private readonly metaService = inject(Meta);
   private readonly doc = inject(DOCUMENT);
@@ -92,6 +94,7 @@ export class JobDetailComponent {
       this.metaService.updateTag({ name: 'twitter:card', content: 'summary' });
       this.metaService.updateTag({ name: 'twitter:title', content: fullTitle });
       this.metaService.updateTag({ name: 'twitter:description', content: snippet });
+      this.recentJobs.record({ id: job.id, title: job.title, companyName: job.companyName ?? '', location: job.location ?? '' });
       this.setJsonLd(job);
     });
     this.destroyRef.onDestroy(() => {

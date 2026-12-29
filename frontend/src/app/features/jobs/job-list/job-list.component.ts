@@ -15,6 +15,7 @@ import { JobListStore } from './job-list.store';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { jobFilterParams,jobFiltersFromParams } from '../../../domain/job-search.rules';
 import { LanguageService } from '../../../core/i18n/language.service';
+import { RecentlyViewedJobsService } from '../../../core/jobs/recently-viewed-jobs.service';
 import { jobAttributeLabel } from '../../../shared/ui/job-arrangement-fields.component';
 
 @Component({
@@ -24,6 +25,17 @@ import { jobAttributeLabel } from '../../../shared/ui/job-arrangement-fields.com
   providers: [JobListStore],
   template: `
     <app-job-filter [filters]="store.filters()" (search)="search($event)" />
+    @if (recentJobs.items().length) {
+      <section class="shell pt-4" [attr.aria-label]="language.text('Recently viewed jobs', 'งานที่เพิ่งเปิดดู')">
+        <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs">
+          <span class="font-bold text-slate-600">{{ language.text('Recently viewed:', 'เพิ่งเปิดดู:') }}</span>
+          @for (item of recentJobs.items(); track item.id) {
+            <a [routerLink]="['/jobs', item.id]" class="rounded-full bg-slate-100 px-3 py-1 font-semibold text-blue-800 hover:bg-blue-50">{{ item.title }}</a>
+          }
+          <button type="button" class="ml-auto text-slate-500 underline" (click)="recentJobs.clear()">{{ language.text('Clear', 'ล้าง') }}</button>
+        </div>
+      </section>
+    }
     <main class="shell grid items-start gap-7 py-5 lg:grid-cols-[360px_minmax(0,1fr)]">
       <section class="space-y-3">
         <div class="flex items-center justify-between gap-3">
@@ -155,7 +167,8 @@ export class JobListComponent {
   protected readonly auth=inject(AuthStore);
   protected readonly store = inject(JobListStore);
   protected readonly shell = inject(ShellUiService);
-  private readonly language=inject(LanguageService);
+  protected readonly language=inject(LanguageService);
+  protected readonly recentJobs = inject(RecentlyViewedJobsService);
   protected readonly queryError=signal<string|null>(null);
   protected readonly selectedJob=computed(()=>this.queryError()?null:this.store.selected());
   protected readonly savedSearchParams=computed(()=>({...jobFilterParams(this.store.filters()),page:null}));
