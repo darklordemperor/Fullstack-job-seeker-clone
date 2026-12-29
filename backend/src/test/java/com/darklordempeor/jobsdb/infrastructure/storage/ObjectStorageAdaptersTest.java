@@ -44,4 +44,17 @@ class ObjectStorageAdaptersTest {
         assertTrue(signed.authorization().startsWith("AWS4-HMAC-SHA256 Credential=minioadmin/20261229/us-east-1/s3/aws4_request"));
         assertTrue(signed.authorization().contains("Signature="));
     }
+
+    @Test
+    void profileImageAdapterReplicatesAvatarToObjectStorageWhenEnabled(@TempDir Path tempDir) throws Exception {
+        LocalObjectStorageAdapter objectStorage = new LocalObjectStorageAdapter(tempDir.toString());
+        LocalProfileImageAdapter avatarAdapter = new LocalProfileImageAdapter(tempDir.toString(), objectStorage, true);
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", out);
+
+        String url = avatarAdapter.store(java.util.UUID.randomUUID(), "avatar.png", "image/png", out.toByteArray());
+        String key = url.replaceFirst("^/uploads/", "");
+        assertTrue(objectStorage.get(key).isPresent());
+    }
 }
