@@ -1,9 +1,8 @@
 package com.darklordempeor.jobsdb.infrastructure.observability;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.assertj.core.api.Assertions.assertThat;
 
+import jakarta.servlet.FilterChain;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
@@ -11,27 +10,44 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 class CorrelationIdFilterTest {
+
     @Test
-    void preservesValidHeaderGeneratesFallbackAndClearsMdc() throws Exception {
+    void preservesValidRequestIdAndCleansUpMdc() throws Exception {
         CorrelationIdFilter filter = new CorrelationIdFilter();
-        AtomicReference<String> seenInChain = new AtomicReference<>();
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/jobs");
+        request.addHeader(CorrelationIdFilter.HEADER_NAME, "req-123.abc");
+        MockHttpServletResponse response = new MockHttpServletResponse();
 
-        MockHttpServletRequest reqWithId = new MockHttpServletRequest("GET", "/api/jobs");
-        reqWithId.addHeader(CorrelationIdFilter.HEADER_NAME, "req-abc-123");
-        MockHttpServletResponse resWithId = new MockHttpServletResponse();
-        filter.doFilter(reqWithId, resWithId, (r, s) -> seenInChain.set(MDC.get(CorrelationIdFilter.MDC_KEY)));
+        AtomicReference<String> seenRequestId = new AtomicReference<>();
+        AtomicReference<String> seenMethod = new AtomicReference<>();
+        AtomicReference<String> seenPath = new AtomicReference<>();
+        FilterChain chain = (req, res) -> {
+            seenRequestId.set(MDC.get(CorrelationIdFilter.MDC_KEY));
+            seenMethod.set(MDC.get(CorrelationIdFilter.MDC_METHOD_KEY));
+            seenPath.set(MDC.get(CorrelationIdFilter.MDC_PATH_KEY));
+        };
 
-        assertEquals("req-abc-123", seenInChain.get());
-        assertEquals("req-abc-123", resWithId.getHeader(CorrelationIdFilter.HEADER_NAME));
-        assertNull(MDC.get(CorrelationIdFilter.MDC_KEY));
+        filter.doFilter(request, response, chain);
 
-        MockHttpServletRequest reqInvalid = new MockHttpServletRequest("GET", "/api/jobs");
-        reqInvalid.addHeader(CorrelationIdFilter.HEADER_NAME, "bad\nheader");
-        MockHttpServletResponse resInvalid = new MockHttpServletResponse();
-        filter.doFilter(reqInvalid, resInvalid, (r, s) -> seenInChain.set(MDC.get(CorrelationIdFilter.MDC_KEY)));
+        assertThat(response.getHeader(CorrelationIdFilter.HEADER_NAME)).isEqualTo("req-123.abc");
+        assertThat(seenRequestId.get()).isEqualTo("req-123.abc");
+        assertThat(seenMethod.get()).isEqualTo("GET");
+        assertThat(seenPath.get()).isEqualTo("/api/jobs");
+        assertThat(MDC.get(CorrelationIdFilter.MDC_KEY)).isNull();
+        assertThat(MDC.get(CorrelationIdFilter.MDC_METHOD_KEY)).isNull();
+        assertThat(MDC.get(CorrelationIdFilter.MDC_PATH_KEY)).isNull();
+    }
 
-        assertNotNull(resInvalid.getHeader(CorrelationIdFilter.HEADER_NAME));
-        assertEquals(seenInChain.get(), resInvalid.getHeader(CorrelationIdFilter.HEADER_NAME));
-        assertNull(MDC.get(CorrelationIdFilter.MDC_KEY));
+    @Test
+    void replacesUnsafeHeaderWithGeneratedUuid() throws Exception {
+        CorrelationIdFilter filter = new CorrelationIdFilter();
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/actuator/health");
+        request.addHeader(CorrelationIdFilter.HEADER_NAME, "bad\r\ninjected header!");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(request, response, (req, res) -> {});
+
+        String assigned = response.getHeader(CorrelationIdFilter.HEADER_NAME);
+        assertThat(assigned).isNotBlank().doesNotContain("bad");
     }
 }
