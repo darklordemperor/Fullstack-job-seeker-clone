@@ -1,0 +1,9 @@
+{
+  "name": "JobsDB Clone",
+  "short_name": "JobsDB",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1C3F6E",
+  "description": "Full-stack bilingual job marketplace for candidates, employers, and administrators."
+}

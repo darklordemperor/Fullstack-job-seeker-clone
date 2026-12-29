@@ -4,6 +4,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthStore } from '../../auth/auth.store';
 import { AppLanguage, LanguageService } from '../../i18n/language.service';
 import { ShellUiService } from '../shell-ui.service';
+import { ThemeService } from '../theme.service';
 import { NotificationBadgeComponent } from '../../notifications/notification-badge.component';
 
 @Component({
@@ -48,6 +49,9 @@ import { NotificationBadgeComponent } from '../../notifications/notification-bad
           <svg class="mx-auto h-5 w-5 sm:hidden" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
         </button>
         <div class="relative flex items-center gap-2 text-xs">
+          <button type="button" class="min-h-9 min-w-9 rounded-md px-2 py-1.5 font-semibold text-slate-600 hover:bg-slate-100" [attr.aria-label]="theme.mode() === 'dark' ? language.text('Switch to light mode', 'สลับเป็นโหมดสว่าง') : language.text('Switch to dark mode', 'สลับเป็นโหมดมืด')" (click)="theme.toggle()">
+            {{ theme.mode() === 'dark' ? '☀' : '☾' }}
+          </button>
           <button #languageToggle type="button" [attr.aria-label]="('Choose language' | t)" aria-controls="language-options" [attr.aria-expanded]="languageOpen()" class="rounded-md px-2 py-2 font-semibold text-slate-600 hover:bg-slate-100" (click)="languageOpen.set(!languageOpen()); accountOpen.set(false); navigationOpen.set(false)" (keydown.escape)="dismissDisclosure($event, languageToggle)">
 
             {{ language.current() }}⌄
@@ -152,6 +156,7 @@ export class NavbarComponent {
   protected readonly auth = inject(AuthStore);
   protected readonly language = inject(LanguageService);
   protected readonly shell = inject(ShellUiService);
+  protected readonly theme = inject(ThemeService);
   protected readonly navigationOpen = signal(false);
   protected closeMenus(): void { this.navigationOpen.set(false); this.accountOpen.set(false); this.languageOpen.set(false); }
   protected closeNavigation(button: HTMLButtonElement): void {

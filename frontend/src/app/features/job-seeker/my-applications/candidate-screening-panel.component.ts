@@ -30,18 +30,18 @@ import { ScreeningAnswer, ScreeningQuestion } from '../../../domain/screening.mo
               <label class="grid gap-1 text-xs font-semibold">
                 <span>{{ q.prompt }} @if (q.required) { <span class="text-red-600">*</span> }</span>
                 @if (q.kind === 'YES_NO') {
-                  <select class="rounded border bg-white p-2 text-xs" [required]="q.required" [ngModel]="draft()[q.id ?? ''] ?? ''" (ngModelChange)="setAnswer(q.id ?? '', $event)" [name]="'sq-' + $index">
+                  <select class="rounded border bg-white p-2 text-xs" [required]="q.required" [ngModel]="draft()[q.id ?? '']" (ngModelChange)="setAnswer(q.id ?? '', $event)" [name]="'sq-' + $index">
                     <option value="">{{ language.text('Select…', 'เลือก…') }}</option>
                     <option value="YES">{{ language.text('Yes', 'ใช่') }}</option>
                     <option value="NO">{{ language.text('No', 'ไม่ใช่') }}</option>
                   </select>
                 } @else if (q.kind === 'SINGLE_CHOICE') {
-                  <select class="rounded border bg-white p-2 text-xs" [required]="q.required" [ngModel]="draft()[q.id ?? ''] ?? ''" (ngModelChange)="setAnswer(q.id ?? '', $event)" [name]="'sq-' + $index">
+                  <select class="rounded border bg-white p-2 text-xs" [required]="q.required" [ngModel]="draft()[q.id ?? '']" (ngModelChange)="setAnswer(q.id ?? '', $event)" [name]="'sq-' + $index">
                     <option value="">{{ language.text('Select…', 'เลือก…') }}</option>
                     @for (opt of q.options; track opt) { <option [value]="opt">{{ opt }}</option> }
                   </select>
                 } @else {
-                  <input type="text" maxlength="1000" class="rounded border bg-white p-2 text-xs" [required]="q.required" [ngModel]="draft()[q.id ?? ''] ?? ''" (ngModelChange)="setAnswer(q.id ?? '', $event)" [name]="'sq-' + $index" />
+                  <input type="text" maxlength="1000" class="rounded border bg-white p-2 text-xs" [required]="q.required" [ngModel]="draft()[q.id ?? '']" (ngModelChange)="setAnswer(q.id ?? '', $event)" [name]="'sq-' + $index" />
                 }
               </label>
             }
