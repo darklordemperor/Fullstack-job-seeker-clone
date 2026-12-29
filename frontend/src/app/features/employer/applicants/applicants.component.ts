@@ -35,6 +35,11 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
           <button type="button" class="min-h-11 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-600" (click)="exportCsv()">
             {{ language.text('Export CSV', 'ส่งออก CSV') }}
           </button>
+          @if (eligibleVisibleIds().length > 0) {
+            <button type="button" class="min-h-11 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-600" (click)="toggleSelectAllVisible()">
+              {{ allVisibleSelected() ? language.text('Deselect all', 'ยกเลิกเลือกทั้งหมด') : language.text('Select all', 'เลือกทั้งหมด') }} ({{ eligibleVisibleIds().length }})
+            </button>
+          }
           <label class="grid gap-1 text-sm font-semibold">{{ language.text('Search applicant', 'ค้นหาผู้สมัคร') }}
             <input type="search" class="rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm" [placeholder]="language.text('Name or email…', 'ชื่อหรืออีเมล…')" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)" />
           </label>
@@ -60,6 +65,7 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
           <span class="text-sm font-bold text-blue-900">{{ selectedIds().size }} {{ language.text('selected', 'รายการที่เลือก') }}</span>
           <select name="bulkStatus" class="rounded border bg-white px-3 py-2 text-sm" [ngModel]="bulkStatus()" (ngModelChange)="bulkStatus.set($event)">
             <option value="REVIEWING">{{ ('Reviewing' | t) }}</option>
+            <option value="HIRED">{{ ('Hired' | t) }}</option>
             <option value="REJECTED">{{ ('Rejected' | t) }}</option>
           </select>
           <input type="text" name="bulkReason" required maxlength="1000" class="min-w-48 flex-1 rounded border bg-white px-3 py-2 text-sm"
@@ -70,6 +76,9 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
           </button>
           <button type="button" class="rounded border bg-white px-3 py-2 text-sm" (click)="clearSelection()">{{ language.text('Clear', 'ล้าง') }}</button>
         </form>
+      }
+      @if (bulkSummary()) {
+        <p role="status" class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800">{{ bulkSummary() }}</p>
       }
       @if (error()) { <div role="alert" class="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">{{ (error() | systemMessage) }} <button class="ml-3 underline" (click)="load(page())">{{ ('Retry' | t) }}</button></div> }
       <section class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(280px,1fr)_minmax(0,1.4fr)]" [attr.aria-busy]="loading()">
@@ -222,6 +231,17 @@ export class ApplicantsComponent implements OnInit {
   protected readonly selectedIds = signal<Set<string>>(new Set());
   protected readonly bulkStatus = signal<ApplicationStatus>('REVIEWING');
   protected readonly bulkReason = signal('');
+  protected readonly bulkSummary = signal('');
+  protected readonly eligibleVisibleIds = computed(() =>
+    this.visibleApplicants()
+      .filter((a) => a.status === 'SUBMITTED' || a.status === 'REVIEWING')
+      .map((a) => a.id),
+  );
+  protected readonly allVisibleSelected = computed(() => {
+    const ids = this.eligibleVisibleIds();
+    const sel = this.selectedIds();
+    return ids.length > 0 && ids.every((id) => sel.has(id));
+  });
   ngOnInit(): void {
     void this.load(0);
     void this.loadJobTags();
@@ -251,6 +271,14 @@ export class ApplicantsComponent implements OnInit {
     if (next.has(id)) next.delete(id); else next.add(id);
     this.selectedIds.set(next);
   }
+  protected toggleSelectAllVisible(): void {
+    const ids = this.eligibleVisibleIds();
+    if (this.allVisibleSelected()) {
+      this.selectedIds.set(new Set());
+      return;
+    }
+    this.selectedIds.set(new Set(ids));
+  }
   protected clearSelection(): void { this.selectedIds.set(new Set()); this.bulkReason.set(''); }
   protected async applyBulk(): Promise<void> {
     const selected = this.selectedIds();
@@ -258,7 +286,20 @@ export class ApplicantsComponent implements OnInit {
       .filter(a => selected.has(a.id))
       .map(a => ({ applicationId: a.id, expectedStatus: a.status }));
     const res = await this.store.bulkMove(this.jobId, items, this.bulkStatus(), this.bulkReason());
-    if (res) this.clearSelection();
+    if (res) {
+      this.bulkSummary.set(
+        res.failed.length > 0
+          ? this.language.text(
+              `Updated ${res.updated.length} applicant(s); ${res.failed.length} skipped due to stage conflict.`,
+              `อัปเดตสำเร็จ ${res.updated.length} รายการ และข้าม ${res.failed.length} รายการเนื่องจากสถานะไม่ตรงเงื่อนไข`,
+            )
+          : this.language.text(
+              `Updated ${res.updated.length} applicant(s) successfully.`,
+              `อัปเดตผู้สมัคร ${res.updated.length} รายการเรียบร้อยแล้ว`,
+            ),
+      );
+      this.clearSelection();
+    }
   }
   protected async exportCsv(): Promise<void> {
     const blob = await this.store.exportCsv(this.jobId);
