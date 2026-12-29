@@ -1,9 +1,9 @@
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, effect, HostListener, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { JobFilter } from '../../../domain/job.model';
+import { Job, JobFilter } from '../../../domain/job.model';
 import { JobActionsComponent } from '../job-actions.component';
 import { ShellUiService } from '../../../core/layout/shell-ui.service';
 import { SalaryRangePipe } from '../../../shared/pipes/salary-range.pipe';
@@ -98,9 +98,14 @@ import { jobAttributeLabel } from '../../../shared/ui/job-arrangement-fields.com
               <p class="mt-2 text-xs text-slate-600">{{ label(job.employmentType) }} · {{ label(job.workMode) }}</p>
               <p class="mt-2 text-xs font-semibold text-slate-700">{{ { min: job.salaryMin, max: job.salaryMax, currency: job.salaryCurrency ?? 'THB' } | salaryRange }}</p>
               <p class="mt-3 line-clamp-3 text-xs leading-5 text-slate-600">{{ job.description }}</p>
-              <div class="mt-4 flex justify-between text-xs text-slate-500">
+              <div class="mt-4 flex items-center justify-between gap-2 text-xs text-slate-500">
                 <span>{{ job.createdAt | timeAgo }}</span>
-                <a [routerLink]="['/jobs', job.id]" class="font-semibold text-blue-800">{{ ('View job →' | t) }}</a>
+                <div class="flex items-center gap-3">
+                  <button type="button" class="font-semibold text-slate-700 underline hover:text-blue-800" (click)="openQuickView(job, $event)">
+                    {{ language.text('Quick view', 'ดูด่วน') }}
+                  </button>
+                  <a [routerLink]="['/jobs', job.id]" class="font-semibold text-blue-800">{{ ('View job →' | t) }}</a>
+                </div>
               </div>
             </article>
           } @empty {
@@ -161,6 +166,36 @@ import { jobAttributeLabel } from '../../../shared/ui/job-arrangement-fields.com
         </section>
       }
     </main>
+
+    @if (quickViewJob(); as qJob) {
+      <div class="fixed inset-0 z-50 flex justify-end bg-slate-900/40" role="dialog" aria-modal="true" [attr.aria-label]="qJob.title" (click)="closeQuickView()">
+        <aside class="flex h-full w-full max-w-lg flex-col overflow-y-auto bg-white shadow-2xl" (click)="$event.stopPropagation()">
+          <header class="flex items-start justify-between gap-3 border-b border-slate-200 p-6">
+            <div>
+              <p class="text-xs font-semibold text-blue-800">{{ qJob.companyName }}</p>
+              <h2 class="mt-1 text-xl font-bold text-slate-900">{{ qJob.title }}</h2>
+              <p class="mt-1 text-xs text-slate-600">{{ qJob.location }} · {{ label(qJob.employmentType) }} · {{ label(qJob.workMode) }}</p>
+              <p class="mt-2 text-sm font-semibold text-slate-900">{{ { min: qJob.salaryMin, max: qJob.salaryMax, currency: qJob.salaryCurrency ?? 'THB' } | salaryRange }}</p>
+            </div>
+            <button type="button" class="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50" (click)="closeQuickView()">
+              {{ language.text('Close', 'ปิด') }}
+            </button>
+          </header>
+          <div class="border-b border-slate-100 px-6 py-4">
+            <app-job-actions [jobId]="qJob.id" />
+          </div>
+          <div class="flex-1 p-6 text-sm leading-6 text-slate-700">
+            <h3 class="font-bold text-slate-900">{{ ('About the role' | t) }}</h3>
+            <p class="mt-2 whitespace-pre-line">{{ qJob.description }}</p>
+            <div class="mt-6 border-t border-slate-100 pt-4">
+              <a [routerLink]="['/jobs', qJob.id]" (click)="closeQuickView()" class="text-sm font-bold text-blue-800 underline">
+                {{ language.text('Open full job page →', 'เปิดหน้าประกาศงานเต็ม →') }}
+              </a>
+            </div>
+          </div>
+        </aside>
+      </div>
+    }
   `,
 })
 export class JobListComponent {
@@ -170,6 +205,7 @@ export class JobListComponent {
   protected readonly language=inject(LanguageService);
   protected readonly recentJobs = inject(RecentlyViewedJobsService);
   protected readonly queryError=signal<string|null>(null);
+  protected readonly quickViewJob = signal<Job | null>(null);
   protected readonly selectedJob=computed(()=>this.queryError()?null:this.store.selected());
   protected readonly savedSearchParams=computed(()=>({...jobFilterParams(this.store.filters()),page:null}));
   protected label(value:string|null|undefined):string{return jobAttributeLabel(value,this.language);}
@@ -189,4 +225,16 @@ export class JobListComponent {
     void this.router.navigate([], { relativeTo: this.route, queryParams: jobFilterParams(filters) });
   }
   protected changePage(page: number): void { this.search({ ...this.store.filters(), page }); }
+  protected openQuickView(job: Job, event: Event): void {
+    event.stopPropagation();
+    this.store.select(job);
+    this.quickViewJob.set(job);
+  }
+  protected closeQuickView(): void {
+    this.quickViewJob.set(null);
+  }
+  @HostListener('document:keydown.escape')
+  protected onEscape(): void {
+    if (this.quickViewJob()) this.closeQuickView();
+  }
 }
