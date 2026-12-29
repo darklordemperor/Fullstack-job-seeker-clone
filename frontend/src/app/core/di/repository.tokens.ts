@@ -1,4 +1,6 @@
 import { InjectionToken } from '@angular/core';
+import { EmployerTeamRepositoryPort } from '../../domain/repositories/employer-team.repository.port';
+export const EMPLOYER_TEAM_REPOSITORY = new InjectionToken<EmployerTeamRepositoryPort>('EmployerTeamRepository');
 import { ScreeningRepositoryPort } from '../../domain/repositories/screening.repository.port';
 export const SCREENING_REPOSITORY = new InjectionToken<ScreeningRepositoryPort>('ScreeningRepository');
 import { OfferRepositoryPort } from '../../domain/repositories/offer.repository.port';
