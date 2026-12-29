@@ -1,5 +1,5 @@
 {
-  "endpointCount": 162,
+  "endpointCount": 168,
   "endpoints": [
     {
       "method": "GET",
@@ -78,8 +78,23 @@
     },
     {
       "method": "POST",
+      "path": "/api/admin/metrics/retention-cleanup",
+      "controller": "AdminMetricsController"
+    },
+    {
+      "method": "POST",
       "path": "/api/admin/metrics/test-email",
       "controller": "AdminMetricsController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports",
+      "controller": "JobReportController"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/reports/{id}",
+      "controller": "JobReportController"
     },
     {
       "method": "GET",
@@ -770,6 +785,21 @@
       "method": "PUT",
       "path": "/api/jobs/{id}",
       "controller": "EmployerController"
+    },
+    {
+      "method": "POST",
+      "path": "/api/jobs/{id}/reports",
+      "controller": "JobReportController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/jobs/{id}/salary-insights",
+      "controller": "JobInsightsController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/jobs/{id}/similar",
+      "controller": "JobInsightsController"
     },
     {
       "method": "PATCH",

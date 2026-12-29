@@ -288,14 +288,14 @@ export class ApplicantsComponent implements OnInit {
     const res = await this.store.bulkMove(this.jobId, items, this.bulkStatus(), this.bulkReason());
     if (res) {
       this.bulkSummary.set(
-        res.failed.length > 0
+        res.failed > 0
           ? this.language.text(
-              `Updated ${res.updated.length} applicant(s); ${res.failed.length} skipped due to stage conflict.`,
-              `อัปเดตสำเร็จ ${res.updated.length} รายการ และข้าม ${res.failed.length} รายการเนื่องจากสถานะไม่ตรงเงื่อนไข`,
+              `Updated ${res.updated} applicant(s); ${res.failed} skipped due to stage conflict.`,
+              `อัปเดตสำเร็จ ${res.updated} รายการ และข้าม ${res.failed} รายการเนื่องจากสถานะไม่ตรงเงื่อนไข`,
             )
           : this.language.text(
-              `Updated ${res.updated.length} applicant(s) successfully.`,
-              `อัปเดตผู้สมัคร ${res.updated.length} รายการเรียบร้อยแล้ว`,
+              `Updated ${res.updated} applicant(s) successfully.`,
+              `อัปเดตผู้สมัคร ${res.updated} รายการเรียบร้อยแล้ว`,
             ),
       );
       this.clearSelection();

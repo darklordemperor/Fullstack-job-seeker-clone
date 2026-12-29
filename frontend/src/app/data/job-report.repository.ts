@@ -8,7 +8,7 @@ import {
   JobReportStatus,
   JobReportView,
 } from '../domain/repositories/job-report.repository.port';
-import { ApiEnvelope, unwrapEnvelope } from './dto/api-envelope';
+import { ApiResponse } from './dto/api-response';
 
 @Injectable({ providedIn: 'root' })
 export class JobReportRepository implements JobReportRepositoryPort {
@@ -17,15 +17,15 @@ export class JobReportRepository implements JobReportRepositoryPort {
 
   submitReport(jobId: string, reason: JobReportReason, details: string): Observable<JobReportView> {
     return this.http
-      .post<ApiEnvelope<JobReportView>>(`${this.baseUrl}/jobs/${jobId}/reports`, { reason, details })
-      .pipe(map(unwrapEnvelope));
+      .post<ApiResponse<JobReportView>>(`${this.baseUrl}/jobs/${jobId}/reports`, { reason, details })
+      .pipe(map((response) => response.data));
   }
 
   listReports(status: JobReportStatus | 'ALL' = 'OPEN'): Observable<JobReportView[]> {
     const params = new HttpParams().set('status', status);
     return this.http
-      .get<ApiEnvelope<JobReportView[]>>(`${this.baseUrl}/admin/reports`, { params })
-      .pipe(map(unwrapEnvelope));
+      .get<ApiResponse<JobReportView[]>>(`${this.baseUrl}/admin/reports`, { params })
+      .pipe(map((response) => response.data));
   }
 
   resolveReport(
@@ -34,10 +34,10 @@ export class JobReportRepository implements JobReportRepositoryPort {
     resolutionNote = '',
   ): Observable<JobReportView> {
     return this.http
-      .patch<ApiEnvelope<JobReportView>>(`${this.baseUrl}/admin/reports/${reportId}`, {
+      .patch<ApiResponse<JobReportView>>(`${this.baseUrl}/admin/reports/${reportId}`, {
         action,
         resolutionNote,
       })
-      .pipe(map(unwrapEnvelope));
+      .pipe(map((response) => response.data));
   }
 }

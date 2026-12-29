@@ -84,7 +84,7 @@ import { JobReportStatus, JobReportView } from '../../../domain/repositories/job
                       type="text"
                       class="rounded-md border border-slate-300 px-3 py-1.5 text-xs"
                       [placeholder]="language.text('Optional resolution note', 'หมายเหตุเพิ่มเติม (ไม่บังคับ)')"
-                      [ngModel]="notes()[report.id] ?? ''"
+                      [ngModel]="notes()[report.id] || ''"
                       (ngModelChange)="setNote(report.id, $event)" />
                     <div class="flex gap-2">
                       <button
