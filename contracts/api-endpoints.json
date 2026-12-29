@@ -1,5 +1,5 @@
 {
-  "endpointCount": 126,
+  "endpointCount": 131,
   "endpoints": [
     {
       "method": "POST",
@@ -193,6 +193,21 @@
     },
     {
       "method": "GET",
+      "path": "/api/employer/applications/{applicationId}/tags",
+      "controller": "ApplicantTagNoteController"
+    },
+    {
+      "method": "POST",
+      "path": "/api/employer/applications/{applicationId}/tags",
+      "controller": "ApplicantTagNoteController"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/employer/applications/{applicationId}/tags/{tag}",
+      "controller": "ApplicantTagNoteController"
+    },
+    {
+      "method": "GET",
       "path": "/api/employer/applications/{id}/messages",
       "controller": "MessagingController"
     },
@@ -370,6 +385,16 @@
       "method": "GET",
       "path": "/api/employer/team/my-invitations",
       "controller": "EmployerTeamController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/job-seeker/applications/{applicationId}/note",
+      "controller": "ApplicantTagNoteController"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/job-seeker/applications/{applicationId}/note",
+      "controller": "ApplicantTagNoteController"
     },
     {
       "method": "GET",
