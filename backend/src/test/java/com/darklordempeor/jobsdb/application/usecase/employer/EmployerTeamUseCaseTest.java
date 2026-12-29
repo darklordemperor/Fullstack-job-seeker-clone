@@ -44,9 +44,12 @@ class EmployerTeamUseCaseTest {
         assertEquals("recruiter@acme.com", invited.invitedEmail());
         assertEquals(EmployerTeamMember.Status.INVITED, invited.status());
 
-        // List members
+        // List members & pending invitations
         when(teamPort.listMembers(ownerId)).thenReturn(List.of(invited));
         assertEquals(1, useCase.listMembers(ownerId).size());
+        when(teamPort.listPendingInvitationsForEmail("recruiter@acme.com")).thenReturn(List.of(invited));
+        assertEquals(1, useCase.myPendingInvitations(recruiterId).size());
+        assertThrows(ResourceNotFoundException.class, () -> useCase.myPendingInvitations(UUID.randomUUID()));
 
         // Re-inviting already non-revoked fails, re-inviting revoked succeeds
         when(teamPort.findByOwnerAndEmail(ownerId, "recruiter@acme.com")).thenReturn(Optional.of(invited));

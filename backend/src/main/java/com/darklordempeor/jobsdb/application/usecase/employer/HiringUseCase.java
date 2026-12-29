@@ -3,23 +3,45 @@ package com.darklordempeor.jobsdb.application.usecase.employer;
 import com.darklordempeor.jobsdb.application.model.BulkHiringModels;
 import com.darklordempeor.jobsdb.application.model.HiringModels.*;
 import com.darklordempeor.jobsdb.application.port.ApplicationWorkflowPort;
+import com.darklordempeor.jobsdb.application.port.EmployerTeamPort;
 import com.darklordempeor.jobsdb.domain.exception.*;
 import com.darklordempeor.jobsdb.domain.model.ApplicationStatus;
+import com.darklordempeor.jobsdb.domain.model.EmployerTeamMember;
 import com.darklordempeor.jobsdb.domain.repository.JobRepository;
 import com.darklordempeor.jobsdb.domain.service.ApplicationTransitions;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @Transactional
 public class HiringUseCase {
+    private static final Set<EmployerTeamMember.Role> HIRING_ROLES =
+            EnumSet.of(EmployerTeamMember.Role.OWNER, EmployerTeamMember.Role.RECRUITER, EmployerTeamMember.Role.INTERVIEWER);
+
     private final ApplicationWorkflowPort hiring;
     private final JobRepository jobs;
     private final com.darklordempeor.jobsdb.application.usecase.notification.NotificationPublisher notifications;
-    public HiringUseCase(ApplicationWorkflowPort hiring, JobRepository jobs, com.darklordempeor.jobsdb.application.usecase.notification.NotificationPublisher notifications) { this.hiring = hiring; this.jobs = jobs; this.notifications=notifications; }
+    private final EmployerTeamPort team;
+
+    public HiringUseCase(ApplicationWorkflowPort hiring, JobRepository jobs, com.darklordempeor.jobsdb.application.usecase.notification.NotificationPublisher notifications) {
+        this(hiring, jobs, notifications, null);
+    }
+
+    @Autowired
+    public HiringUseCase(ApplicationWorkflowPort hiring, JobRepository jobs,
+            com.darklordempeor.jobsdb.application.usecase.notification.NotificationPublisher notifications,
+            EmployerTeamPort team) {
+        this.hiring = hiring;
+        this.jobs = jobs;
+        this.notifications = notifications;
+        this.team = team;
+    }
     public EmployerStats stats(UUID employer) { return hiring.stats(employer); }
     public Page<ApplicationView> applicants(UUID employer, UUID jobId, ApplicationStatus status, int page, int size) {
         ownedJob(employer, jobId);
@@ -120,7 +142,9 @@ public class HiringUseCase {
     public List<ApplicationView> mine(UUID user) { return hiring.mine(user); }
     private void ownedJob(UUID user, UUID jobId) {
         var job = jobs.findById(jobId).orElseThrow(() -> new ResourceNotFoundException("Job not found"));
-        if (!job.employerId().equals(user)) throw new ForbiddenException("Employers can only access applicants for their own jobs");
+        boolean allowed = job.employerId().equals(user)
+                || (team != null && team.hasWorkspaceAccess(user, job.employerId(), HIRING_ROLES));
+        if (!allowed) throw new ForbiddenException("Employers can only access applicants for their own jobs");
     }
     private int size(int size) { return Math.max(1, Math.min(50, size)); }
 }

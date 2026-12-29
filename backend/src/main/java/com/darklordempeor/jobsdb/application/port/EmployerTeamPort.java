@@ -10,6 +10,8 @@ import java.util.UUID;
 public interface EmployerTeamPort {
     List<EmployerTeamMember> listMembers(UUID ownerEmployerId);
 
+    List<EmployerTeamMember> listPendingInvitationsForEmail(String email);
+
     Optional<EmployerTeamMember> findById(UUID memberId);
 
     Optional<EmployerTeamMember> findByOwnerAndEmail(UUID ownerEmployerId, String email);

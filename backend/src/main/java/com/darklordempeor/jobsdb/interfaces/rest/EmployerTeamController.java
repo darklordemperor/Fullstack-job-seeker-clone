@@ -37,6 +37,12 @@ public class EmployerTeamController {
         return ApiResponse.success(team.listMembers(UUID.fromString(principal.getName())), "Team members loaded");
     }
 
+    @GetMapping("/my-invitations")
+    @Operation(summary = "List pending workspace invitations addressed to the authenticated employer")
+    public ApiResponse<List<EmployerTeamMember>> myInvitations(Principal principal) {
+        return ApiResponse.success(team.myPendingInvitations(UUID.fromString(principal.getName())), "Invitations loaded");
+    }
+
     @PostMapping("/invitations")
     @Operation(summary = "Invite a recruiter or interviewer to the company workspace")
     public ApiResponse<EmployerTeamMember> invite(Principal principal, @Valid @RequestBody InviteTeamMemberRequest request) {

@@ -77,6 +77,7 @@ export const API_ENDPOINTS: readonly ApiEndpointContract[] = [
   { method: 'POST', path: '/api/employer/team/{memberId}/accept', controller: 'EmployerTeamController' },
   { method: 'PATCH', path: '/api/employer/team/{memberId}/role', controller: 'EmployerTeamController' },
   { method: 'POST', path: '/api/employer/team/invitations', controller: 'EmployerTeamController' },
+  { method: 'GET', path: '/api/employer/team/my-invitations', controller: 'EmployerTeamController' },
   { method: 'GET', path: '/api/job-seeker/applications/{applicationId}/offers', controller: 'OfferController' },
   { method: 'GET', path: '/api/job-seeker/applications/{applicationId}/screening-answers', controller: 'ScreeningController' },
   { method: 'POST', path: '/api/job-seeker/applications/{applicationId}/screening-answers', controller: 'ScreeningController' },

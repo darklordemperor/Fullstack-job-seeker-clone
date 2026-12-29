@@ -1,5 +1,5 @@
 {
-  "endpointCount": 123,
+  "endpointCount": 124,
   "endpoints": [
     {
       "method": "POST",
@@ -354,6 +354,11 @@
     {
       "method": "POST",
       "path": "/api/employer/team/invitations",
+      "controller": "EmployerTeamController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/employer/team/my-invitations",
       "controller": "EmployerTeamController"
     },
     {

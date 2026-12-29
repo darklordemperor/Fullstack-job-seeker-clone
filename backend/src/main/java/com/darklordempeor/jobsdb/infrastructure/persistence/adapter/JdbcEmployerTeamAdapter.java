@@ -30,6 +30,14 @@ public class JdbcEmployerTeamAdapter implements EmployerTeamPort {
     }
 
     @Override
+    public List<EmployerTeamMember> listPendingInvitationsForEmail(String email) {
+        return jdbc.query(
+                "select * from employer_team_members where lower(invited_email) = lower(?) and status = 'INVITED' order by invited_at desc, id desc",
+                (rs, rowNum) -> mapRow(rs),
+                email);
+    }
+
+    @Override
     public Optional<EmployerTeamMember> findById(UUID memberId) {
         return jdbc.query("select * from employer_team_members where id = ?", (rs, rowNum) -> mapRow(rs), memberId)
                 .stream().findFirst();

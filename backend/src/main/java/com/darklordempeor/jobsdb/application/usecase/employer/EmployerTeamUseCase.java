@@ -30,6 +30,12 @@ public class EmployerTeamUseCase {
         return team.listMembers(ownerEmployerId);
     }
 
+    @Transactional(readOnly = true)
+    public List<EmployerTeamMember> myPendingInvitations(UUID actorUserId) {
+        User actor = users.findById(actorUserId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return team.listPendingInvitationsForEmail(actor.email());
+    }
+
     public EmployerTeamMember inviteMember(UUID ownerEmployerId, String invitedEmail, EmployerTeamMember.Role role) {
         String normalizedEmail = EmployerTeamRules.normalizeEmail(invitedEmail);
         EmployerTeamRules.requireAssignableRole(role);

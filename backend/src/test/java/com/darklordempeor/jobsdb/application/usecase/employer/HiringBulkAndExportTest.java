@@ -114,4 +114,27 @@ class HiringBulkAndExportTest {
         assertEquals("", HiringUseCase.csvCell(null));
         assertEquals("\"a\rb\"", HiringUseCase.csvCell("a\rb"));
     }
+
+    @Test
+    void allowsActiveWorkspaceTeammateToAccessJobApplicants() {
+        ApplicationWorkflowPort workflow = mock(ApplicationWorkflowPort.class);
+        JobRepository jobs = mock(JobRepository.class);
+        NotificationPublisher notifications = mock(NotificationPublisher.class);
+        var teamPort = mock(com.darklordempeor.jobsdb.application.port.EmployerTeamPort.class);
+        HiringUseCase useCase = new HiringUseCase(workflow, jobs, notifications, teamPort);
+
+        UUID ownerId = UUID.randomUUID();
+        UUID recruiterId = UUID.randomUUID();
+        UUID strangerId = UUID.randomUUID();
+        UUID jobId = UUID.randomUUID();
+        when(jobs.findById(jobId)).thenReturn(Optional.of(
+                new Job(jobId, ownerId, "Dev", "Desc", "Bangkok", 50000, 70000, "THB", JobStatus.ACTIVE, Instant.now())));
+        when(teamPort.hasWorkspaceAccess(org.mockito.ArgumentMatchers.eq(recruiterId), org.mockito.ArgumentMatchers.eq(ownerId), org.mockito.ArgumentMatchers.anySet())).thenReturn(true);
+        when(teamPort.hasWorkspaceAccess(org.mockito.ArgumentMatchers.eq(strangerId), org.mockito.ArgumentMatchers.eq(ownerId), org.mockito.ArgumentMatchers.anySet())).thenReturn(false);
+        when(workflow.applicants(jobId, null, 0, 8)).thenReturn(HiringModels.Page.of(List.of(), 0, 0, 8));
+
+        assertEquals(0, useCase.applicants(recruiterId, jobId, null, 0, 8).totalElements());
+        assertThrows(com.darklordempeor.jobsdb.domain.exception.ForbiddenException.class,
+                () -> useCase.applicants(strangerId, jobId, null, 0, 8));
+    }
 }

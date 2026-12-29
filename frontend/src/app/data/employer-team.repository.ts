@@ -15,6 +15,10 @@ export class EmployerTeamRepository implements EmployerTeamRepositoryPort {
     return this.http.get<ApiResponse<EmployerTeamMember[]>>(this.api).pipe(map(r => r.data));
   }
 
+  myPendingInvitations(): Observable<EmployerTeamMember[]> {
+    return this.http.get<ApiResponse<EmployerTeamMember[]>>(`${this.api}/my-invitations`).pipe(map(r => r.data));
+  }
+
   inviteMember(email: string, role: Exclude<EmployerTeamRole, 'OWNER'>): Observable<EmployerTeamMember> {
     return this.http.post<ApiResponse<EmployerTeamMember>>(`${this.api}/invitations`, { email, role }).pipe(map(r => r.data));
   }
