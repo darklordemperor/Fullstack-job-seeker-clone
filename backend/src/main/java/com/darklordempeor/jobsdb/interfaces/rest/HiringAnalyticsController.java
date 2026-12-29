@@ -7,10 +7,15 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -33,5 +38,18 @@ public class HiringAnalyticsController {
         @Parameter(description="Inclusive UTC submission date; defaults to today",example="2026-10-25") @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,
         @Parameter(description="Optional owned job ID; omitted means all jobs owned by this employer") @RequestParam(required=false) UUID jobId) {
         return ApiResponse.success(useCase.report(UUID.fromString(principal.getName()),from,to,jobId),"Hiring analytics loaded");
+    }
+    @GetMapping(value="/export.csv",produces="text/csv; charset=UTF-8")
+    @Operation(summary="Export hiring analytics cohort summary as CSV")
+    public ResponseEntity<byte[]> exportCsv(Principal principal,
+        @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,
+        @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,
+        @RequestParam(required=false) UUID jobId) {
+        String csv = useCase.exportCsv(UUID.fromString(principal.getName()), from, to, jobId);
+        return ResponseEntity.ok()
+            .cacheControl(CacheControl.noStore())
+            .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"hiring-analytics.csv\"")
+            .body(csv.getBytes(StandardCharsets.UTF_8));
     }
 }

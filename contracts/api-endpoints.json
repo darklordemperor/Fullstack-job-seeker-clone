@@ -1,5 +1,5 @@
 {
-  "endpointCount": 138,
+  "endpointCount": 140,
   "endpoints": [
     {
       "method": "POST",
@@ -168,6 +168,11 @@
     },
     {
       "method": "GET",
+      "path": "/api/employer/analytics/export.csv",
+      "controller": "HiringAnalyticsController"
+    },
+    {
+      "method": "GET",
       "path": "/api/employer/applications/{applicationId}",
       "controller": "HiringController"
     },
@@ -190,6 +195,11 @@
       "method": "GET",
       "path": "/api/employer/applications/{applicationId}/resume",
       "controller": "ResumeController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/employer/applications/{applicationId}/scorecard-summary",
+      "controller": "ScorecardSummaryController"
     },
     {
       "method": "GET",

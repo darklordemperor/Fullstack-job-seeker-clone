@@ -12,4 +12,8 @@ export class HiringAnalyticsRepository implements HiringAnalyticsRepositoryPort 
     const params = { from: filters.from, to: filters.to, ...(filters.jobId ? { jobId: filters.jobId } : {}) };
     return this.http.get<ApiResponse<HiringAnalytics>>(`${environment.apiUrl}/employer/analytics`, { params }).pipe(map(r => r.data));
   }
+  exportCsv(filters: AnalyticsFilters) {
+    const params = { from: filters.from, to: filters.to, ...(filters.jobId ? { jobId: filters.jobId } : {}) };
+    return this.http.get(`${environment.apiUrl}/employer/analytics/export.csv`, { params, responseType: 'blob' });
+  }
 }

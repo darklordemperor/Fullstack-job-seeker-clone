@@ -8,6 +8,8 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { firstValueFrom } from 'rxjs';
+import { HIRING_ANALYTICS_REPOSITORY } from '../../../core/di/repository.tokens';
 import { AnalyticsFilters } from '../../../domain/analytics.model';
 import { analyticsDefaults, analyticsFilterError } from '../../../domain/analytics.rules';
 import { AnalyticsStore } from './analytics.store';
@@ -23,6 +25,7 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
         <div><p class="text-xs font-bold uppercase tracking-widest text-blue-700">{{ ('Understand your hiring pipeline' | t) }}</p><h1 class="mt-2 text-3xl font-bold">{{ ('Hiring analytics' | t) }}</h1>
           <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-600">{{ language.text('Follow applications from submission to recorded hiring outcomes. Choose a submission period to see how that group has progressed.','ติดตามใบสมัครตั้งแต่ส่งจนถึงผลการจ้างงานที่บันทึกไว้ เลือกช่วงที่ส่งใบสมัครเพื่อดูความคืบหน้าของกลุ่มนั้น') }}</p></div>
         <span class="rounded-full bg-blue-50 px-4 py-2 text-xs font-bold text-blue-900">{{ ('Private employer report · UTC' | t) }}</span>
+        <button type="button" class="rounded-lg border border-blue-200 bg-white px-4 py-2 text-xs font-bold text-blue-800 hover:bg-blue-50 disabled:opacity-50" [disabled]="exporting()" (click)="exportCsv()">{{ language.text('Export CSV', 'ส่งออก CSV') }}</button>
       </header>
       <form class="card-surface mt-6 p-5 sm:p-6" (ngSubmit)="apply()">
         <div class="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.5fr_auto]">
@@ -107,6 +110,8 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
 export class AnalyticsComponent {
   protected readonly language=inject(LanguageService);
   protected readonly store = inject(AnalyticsStore);
+  private readonly analyticsRepo = inject(HIRING_ANALYTICS_REPOSITORY, { optional: true });
+  protected readonly exporting = signal(false);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly params = toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap });
@@ -136,4 +141,19 @@ export class AnalyticsComponent {
   }
   protected reset() { this.filters.set(analyticsDefaults()); void this.apply(); }
   protected retry() { void this.store.load(this.appliedFilters); }
+  protected async exportCsv(): Promise<void> {
+    if (!this.analyticsRepo?.exportCsv || this.exporting()) return;
+    this.exporting.set(true);
+    try {
+      const blob = await firstValueFrom(this.analyticsRepo.exportCsv(this.appliedFilters));
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `hiring-analytics-${this.appliedFilters.from}-to-${this.appliedFilters.to}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      this.exporting.set(false);
+    }
+  }
 }

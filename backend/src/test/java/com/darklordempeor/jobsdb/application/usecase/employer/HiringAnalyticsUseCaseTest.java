@@ -44,4 +44,17 @@ class HiringAnalyticsUseCaseTest {
         assertThatThrownBy(()->useCase.report(owner,end.minusDays(366),end,null)).isInstanceOf(DomainException.class);
         verifyNoInteractions(port,jobs);
     }
+    @Test void exportsCsvWithSummaryFunnelAndCurrentStatuses() {
+        setup(new Totals(3,2,2,1,1,1,1,0,0,0,1.5,1.5));
+        String csv = useCase.exportCsv(owner, end.minusDays(7), end, null);
+        assertThat(csv).contains("section,metric,value,extra");
+        assertThat(csv).contains("SUMMARY,applications,3,");
+        assertThat(csv).contains("FUNNEL,HIRED,1,33.33%");
+        assertThat(csv).contains("CURRENT_STATUS,WITHDRAWN,0,");
+
+        setup(empty);
+        String emptyCsv = useCase.exportCsv(owner, end.minusDays(7), end, null);
+        assertThat(emptyCsv).contains("SUMMARY,average_days_to_hire,,");
+        assertThat(emptyCsv).contains("FUNNEL,HIRED,0,");
+    }
 }

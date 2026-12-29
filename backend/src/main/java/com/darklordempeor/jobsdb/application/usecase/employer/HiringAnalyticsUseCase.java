@@ -38,6 +38,24 @@ public class HiringAnalyticsUseCase {
                 new StatusCount("HIRED",result.hiredNow()),new StatusCount("REJECTED",result.rejectedNow()),new StatusCount("WITHDRAWN",result.withdrawnNow())),
             new TimeToHire(result.hired(),round(result.averageDays()),round(result.medianDays()),result.hiresWithoutTimestamp()));
     }
+    public String exportCsv(UUID employer, LocalDate from, LocalDate to, UUID jobId) {
+        Report r = report(employer, from, to, jobId);
+        StringBuilder sb = new StringBuilder();
+        sb.append("section,metric,value,extra\n");
+        sb.append("SUMMARY,from,").append(r.from()).append(",\n");
+        sb.append("SUMMARY,to,").append(r.to()).append(",\n");
+        sb.append("SUMMARY,applications,").append(r.applications()).append(",\n");
+        sb.append("SUMMARY,average_days_to_hire,").append(r.timeToHire().averageDays() == null ? "" : r.timeToHire().averageDays()).append(",\n");
+        sb.append("SUMMARY,median_days_to_hire,").append(r.timeToHire().medianDays() == null ? "" : r.timeToHire().medianDays()).append(",\n");
+        for (Stage stage : r.funnel()) {
+            sb.append("FUNNEL,").append(stage.status()).append(',').append(stage.applications()).append(',')
+              .append(stage.conversionPercent() == null ? "" : stage.conversionPercent() + "%").append('\n');
+        }
+        for (StatusCount sc : r.currentStatuses()) {
+            sb.append("CURRENT_STATUS,").append(sc.status()).append(',').append(sc.applications()).append(",\n");
+        }
+        return sb.toString();
+    }
     private Double percent(long value,long total) { return total==0 ? null : round(100.0*value/total); }
     private Double round(Double value) { return value==null ? null : BigDecimal.valueOf(value).setScale(2,RoundingMode.HALF_UP).doubleValue(); }
 }
