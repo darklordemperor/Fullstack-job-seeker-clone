@@ -1,6 +1,6 @@
 import { SystemMessagePipe } from '../../../../core/i18n/system-message.pipe';
 import { TranslatePipe } from '../../../../core/i18n/translate.pipe';
-import { Component, computed, linkedSignal, HostListener, inject, input, OnInit, output, signal } from '@angular/core';
+import { Component, ElementRef, computed, linkedSignal, HostListener, inject, input, OnInit, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LanguageService } from '../../../../core/i18n/language.service';
 import { ShellUiService } from '../../../../core/layout/shell-ui.service';
@@ -22,6 +22,7 @@ import { JobArrangementFieldsComponent,jobAttributeLabel } from '../../../../sha
     >
       <form class="shell grid items-center gap-3 md:grid-cols-[1fr_260px_auto]" (ngSubmit)="submit()">
         <input
+          #keywordInput
           class="rounded-md border-0 bg-white px-4 text-sm shadow-sm transition-all duration-300"
           [class.h-9]="shell.searchCompact()"
           [class.h-11]="!shell.searchCompact()"
@@ -79,6 +80,7 @@ export class JobFilterComponent implements OnInit {
   readonly search = output<JobFilter>();
   protected readonly language = inject(LanguageService);
   protected readonly shell = inject(ShellUiService);
+  private readonly keywordInput = viewChild<ElementRef<HTMLInputElement>>('keywordInput');
   protected readonly keyword = linkedSignal(()=>this.filters().q??'');
   protected readonly location = linkedSignal(()=>this.filters().location??'');
   protected readonly salaryMin=linkedSignal(()=>this.filters().salaryMin??null);
@@ -99,6 +101,15 @@ export class JobFilterComponent implements OnInit {
   @HostListener('window:scroll')
   protected onScroll(): void {
     this.shell.searchCompact.set(window.scrollY > 180);
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+    const tag = (event.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    event.preventDefault();
+    this.keywordInput()?.nativeElement.focus();
   }
 
   protected submit(): void {

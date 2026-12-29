@@ -3,7 +3,7 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
 import { LocaleDatePipe } from '../../../core/i18n/locale-date.pipe';
 
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, HostListener, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -226,5 +226,10 @@ export class SavedJobsComponent implements OnInit {
   protected clearSelection(): void {
     this.selectedIds.set([]);
     this.comparing.set(false);
+  }
+
+  @HostListener('window:keydown.escape')
+  protected onEscape(): void {
+    if (this.comparing()) this.comparing.set(false);
   }
 }
