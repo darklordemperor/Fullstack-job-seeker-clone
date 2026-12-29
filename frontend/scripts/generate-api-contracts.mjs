@@ -3,10 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(__dirname, '..', '..');
+const frontendRoot = path.resolve(__dirname, '..');
+const repoRoot = path.resolve(frontendRoot, '..');
 const restDir = path.join(repoRoot, 'backend', 'src', 'main', 'java', 'com', 'darklordempeor', 'jobsdb', 'interfaces', 'rest');
 const contractsJsonPath = path.join(repoRoot, 'contracts', 'api-endpoints.json');
-const generatedTsPath = path.join(repoRoot, 'frontend', 'src', 'app', 'data', 'dto', 'generated-api.contracts.ts');
+const generatedTsPath = path.join(frontendRoot, 'src', 'app', 'data', 'dto', 'generated-api.contracts.ts');
 
 const args = new Set(process.argv.slice(2));
 const checkMode = args.has('--check');
