@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -31,6 +32,7 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
     private final Clock clock;
     private final ConcurrentHashMap<String, WindowCounter> counters = new ConcurrentHashMap<>();
 
+    @Autowired
     public AuthRateLimitFilter(
             @Value("${auth.rate-limit.enabled:true}") boolean enabled,
             @Value("${auth.rate-limit.max-requests:30}") int maxRequests,

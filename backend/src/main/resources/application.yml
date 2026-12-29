@@ -62,7 +62,7 @@ jwt:
 auth:
   rate-limit:
     enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
-    max-requests: ${AUTH_RATE_LIMIT_MAX_REQUESTS:30}
+    max-requests: ${AUTH_RATE_LIMIT_MAX_REQUESTS:200}
     window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
 
 uploads:
