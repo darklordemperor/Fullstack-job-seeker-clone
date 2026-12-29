@@ -1,4 +1,6 @@
 import { InjectionToken } from '@angular/core';
+import { AnnouncementRepositoryPort } from '../../domain/repositories/announcement.repository.port';
+export const ANNOUNCEMENT_REPOSITORY = new InjectionToken<AnnouncementRepositoryPort>('AnnouncementRepository');
 import { JobReportRepositoryPort } from '../../domain/repositories/job-report.repository.port';
 export const JOB_REPORT_REPOSITORY = new InjectionToken<JobReportRepositoryPort>('JobReportRepository');
 import { SavedJobNoteRepositoryPort } from '../../domain/repositories/saved-job-note.repository.port';

@@ -4,12 +4,13 @@ import { TranslatePipe } from './core/i18n/translate.pipe';
 import { RouterOutlet } from '@angular/router';
 import { FooterComponent } from './core/layout/footer/footer.component';
 import { NavbarComponent } from './core/layout/navbar/navbar.component';
+import { AnnouncementBannerComponent } from './core/layout/announcement-banner.component';
 import { ToastComponent } from './shared/ui/toast/toast.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [TranslatePipe, FooterComponent, NavbarComponent, RouterOutlet, ToastComponent],
+  imports: [TranslatePipe, FooterComponent, NavbarComponent, AnnouncementBannerComponent, RouterOutlet, ToastComponent],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })

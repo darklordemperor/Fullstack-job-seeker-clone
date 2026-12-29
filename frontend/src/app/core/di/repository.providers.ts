@@ -1,5 +1,6 @@
 import { Provider } from '@angular/core';
 import { AccountRepository } from '../../data/account.repository';
+import { AnnouncementRepository } from '../../data/announcement.repository';
 import { AuthRepository } from '../../data/auth.repository';
 import { CompanyRepository } from '../../data/company.repository';
 import { JobReportRepository } from '../../data/job-report.repository';
@@ -11,6 +12,7 @@ import { ScreeningRepository } from '../../data/screening.repository';
 import { SessionRepository } from '../../data/session.repository';
 import {
   ACCOUNT_REPOSITORY,
+  ANNOUNCEMENT_REPOSITORY,
   AUTH_REPOSITORY,
   COMPANY_REPOSITORY,
   JOB_REPORT_REPOSITORY,
@@ -26,6 +28,7 @@ import {
 export function provideRepositories(): Provider[] {
   return [
     { provide: ACCOUNT_REPOSITORY, useExisting: AccountRepository },
+    { provide: ANNOUNCEMENT_REPOSITORY, useExisting: AnnouncementRepository },
     { provide: AUTH_REPOSITORY, useExisting: AuthRepository },
     { provide: COMPANY_REPOSITORY, useExisting: CompanyRepository },
     { provide: JOB_REPORT_REPOSITORY, useExisting: JobReportRepository },

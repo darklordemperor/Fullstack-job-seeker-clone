@@ -40,6 +40,7 @@ public class SecurityConfig {
 						.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
 						.requestMatchers("/actuator/**").hasAuthority("ROLE_ADMIN")
 						.requestMatchers(HttpMethod.GET, "/api/jobs", "/api/jobs/**").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/announcements/active").permitAll()
                         .requestMatchers(HttpMethod.GET,"/api/companies","/api/companies/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/jobs").hasAuthority("ROLE_EMPLOYER")
 						.requestMatchers(HttpMethod.PUT, "/api/jobs/*").hasAuthority("ROLE_EMPLOYER")
