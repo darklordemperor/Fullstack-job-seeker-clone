@@ -14,15 +14,15 @@ export class AuthRepository implements AuthRepositoryPort {
   private readonly apiUrl = environment.apiUrl;
 
   login(payload: LoginPayload): Observable<AuthTokens> {
-    return this.http.post<ApiResponse<AuthTokens>>(`${this.apiUrl}/auth/login`, payload).pipe(map((response) => response.data));
+    return this.http.post<ApiResponse<AuthTokens>>(`${this.apiUrl}/auth/login`, payload, { withCredentials: true }).pipe(map((response) => response.data));
   }
 
   registerJobSeeker(payload: RegisterPayload): Observable<AuthTokens> {
-    return this.http.post<ApiResponse<AuthTokens>>(`${this.apiUrl}/auth/register/job-seeker`, payload).pipe(map((response) => response.data));
+    return this.http.post<ApiResponse<AuthTokens>>(`${this.apiUrl}/auth/register/job-seeker`, payload, { withCredentials: true }).pipe(map((response) => response.data));
   }
 
   registerEmployer(payload: RegisterPayload): Observable<AuthTokens> {
-    return this.http.post<ApiResponse<AuthTokens>>(`${this.apiUrl}/auth/register/employer`, payload).pipe(map((response) => response.data));
+    return this.http.post<ApiResponse<AuthTokens>>(`${this.apiUrl}/auth/register/employer`, payload, { withCredentials: true }).pipe(map((response) => response.data));
   }
 
   demoLogin(role: UserRole): Observable<AuthTokens> {
@@ -34,6 +34,7 @@ export class AuthRepository implements AuthRepositoryPort {
   }
 
   logout(refreshToken: string): Observable<void> {
-    return this.http.post<ApiResponse<void>>(`${this.apiUrl}/auth/logout`, { refreshToken }).pipe(map(() => undefined));
+    const body = refreshToken ? { refreshToken } : {};
+    return this.http.post<ApiResponse<void>>(`${this.apiUrl}/auth/logout`, body, { withCredentials: true }).pipe(map(() => undefined));
   }
 }

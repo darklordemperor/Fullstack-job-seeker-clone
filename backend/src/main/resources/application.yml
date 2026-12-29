@@ -57,6 +57,13 @@ jwt:
   secret: ${JWT_SECRET:jobsdb-local-development-secret-key-change-me-please-64-bytes}
   access-token-minutes: ${JWT_ACCESS_TOKEN_MINUTES:15}
   refresh-token-days: ${JWT_REFRESH_TOKEN_DAYS:7}
+  cookie-secure: ${JWT_COOKIE_SECURE:false}
+
+auth:
+  rate-limit:
+    enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
+    max-requests: ${AUTH_RATE_LIMIT_MAX_REQUESTS:30}
+    window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
 
 uploads:
   directory: ${UPLOAD_DIR:uploads}

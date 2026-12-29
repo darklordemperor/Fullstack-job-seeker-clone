@@ -24,7 +24,9 @@ describe('JWT session handling', () => {
     http.get('/api/job-seeker/settings').subscribe();
     const refresh = controller.expectOne('/api/auth/refresh-token');
     expect(refresh.request.body).toEqual({ refreshToken: 'refresh-old' });
+    expect(refresh.request.withCredentials).toBe(true);
     expect(refresh.request.headers.has('Authorization')).toBe(false);
+    expect(JSON.parse(localStorage.getItem('jobsdb-session') ?? '{}').refreshToken).toBe('');
     refresh.flush({ data: tokens('new') });
     const requests = controller.match(req => req.url.startsWith('/api/job-seeker/'));
     expect(requests).toHaveLength(2);

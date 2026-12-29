@@ -18,7 +18,7 @@ export class SessionService {
   accept(tokens: AuthTokens): void {
     const session = this.decode(tokens);
     if(this.current()&&this.current()?.user.id!==session.user.id)clearPendingMessages();
-    localStorage.setItem(key, JSON.stringify(tokens));
+    localStorage.setItem(key, JSON.stringify({ accessToken: tokens.accessToken, refreshToken: '', tokenType: tokens.tokenType }));
     this.current.set(session);
   }
   clear(): void { clearPendingMessages();localStorage.removeItem(key); this.current.set(null); }
@@ -26,9 +26,10 @@ export class SessionService {
 
   refresh(): Observable<string> {
     if (this.refreshing) return this.refreshing;
-    const refreshToken = this.current()?.refreshToken;
-    if (!refreshToken) return throwError(() => new Error('Please sign in again'));
-    this.refreshing = this.repository.refresh(refreshToken).pipe(
+    const currentSession = this.current();
+    if (!currentSession) return throwError(() => new Error('Please sign in again'));
+    const refreshToken = currentSession.refreshToken;
+    this.refreshing = this.repository.refresh(refreshToken ?? undefined).pipe(
       map(response => {
         if (this.current()?.refreshToken !== refreshToken) throw new Error('Session changed');
         this.accept(response);
@@ -53,7 +54,7 @@ export class SessionService {
       const saved = localStorage.getItem(key);
       if (!saved) return null;
       const session = this.decode(JSON.parse(saved) as AuthTokens);
-      return session.expiresAt > Date.now() || session.refreshToken ? session : null;
+      return session;
     } catch { return null; }
   }
   private decode(tokens: AuthTokens): Session {

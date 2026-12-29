@@ -10,8 +10,9 @@ import { SessionRepositoryPort } from '../domain/repositories/session.repository
 export class SessionRepository implements SessionRepositoryPort {
   // Refresh must bypass auth interceptors to avoid recursively refreshing itself.
   private readonly http = new HttpClient(inject(HttpBackend));
-  refresh(refreshToken: string) {
-    return this.http.post<ApiResponse<AuthTokens>>(environment.apiUrl + '/auth/refresh-token', { refreshToken })
+  refresh(refreshToken?: string) {
+    const body = refreshToken ? { refreshToken } : {};
+    return this.http.post<ApiResponse<AuthTokens>>(environment.apiUrl + '/auth/refresh-token', body, { withCredentials: true })
       .pipe(map(response => response.data));
   }
 }
