@@ -3,7 +3,9 @@ import { patchState, signalStore, withHooks, withMethods, withState } from '@ngr
 import { firstValueFrom } from 'rxjs';
 import { NOTIFICATION_REPOSITORY } from '../di/repository.tokens';
 import { AuthStore } from '../auth/auth.store';
+import { SessionService } from '../auth/session.service';
 import { InboxNotification } from '../../domain/notification.model';
+import { RealtimeEventsService } from './realtime-events.service';
 
 const initial = { items: [] as InboxNotification[], unreadCount: null as number | null, countError: false,
   loading: false, busyId: '', error: '', actionError: '', page: 0, totalPages: 1, total: 0, unreadOnly: false };
@@ -54,16 +56,22 @@ export const NotificationsStore = signalStore(
       },
     };
   }),
-  withHooks({ onInit(store, auth = inject(AuthStore)) {
+  withHooks({ onInit(store, auth = inject(AuthStore), session = inject(SessionService, { optional: true }), realtime = inject(RealtimeEventsService)) {
     store.connect(auth.user()?.id ?? null);
     effect(onCleanup => {
       const id = auth.user()?.id ?? null;
+      const accessToken = session?.current()?.accessToken ?? '';
       untracked(() => store.connect(id));
-      if (!id) return;
+      if (!id) {
+        realtime.disconnect();
+        return;
+      }
+      if (accessToken) realtime.connect(accessToken);
+      const sub = realtime.events$.subscribe(() => { void store.refreshCount(); });
       const refresh = () => { if (document.visibilityState !== 'hidden') void store.refreshCount(); };
       const timer = setInterval(refresh,30_000);
       window.addEventListener('focus',refresh);
-      onCleanup(() => { clearInterval(timer); window.removeEventListener('focus',refresh); });
+      onCleanup(() => { sub.unsubscribe(); realtime.disconnect(); clearInterval(timer); window.removeEventListener('focus',refresh); });
     });
   }, onDestroy(store) { store.connect(null); } }),
 );

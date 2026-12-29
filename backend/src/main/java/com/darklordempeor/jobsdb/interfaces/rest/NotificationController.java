@@ -1,14 +1,20 @@
 package com.darklordempeor.jobsdb.interfaces.rest;
 
 import com.darklordempeor.jobsdb.application.usecase.notification.NotificationUseCase;
+import com.darklordempeor.jobsdb.application.usecase.notification.RealtimeStreamUseCase;
 import com.darklordempeor.jobsdb.application.model.NotificationModels.UnreadCount;
 import com.darklordempeor.jobsdb.application.model.HiringModels.Page;
 import com.darklordempeor.jobsdb.domain.model.Notification;
 import com.darklordempeor.jobsdb.interfaces.dto.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import java.io.IOException;
 import java.security.Principal;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -23,7 +29,46 @@ import java.util.UUID;
 })
 public class NotificationController {
     private final NotificationUseCase useCase;
-    public NotificationController(NotificationUseCase useCase) { this.useCase=useCase; }
+    private final RealtimeStreamUseCase streamUseCase;
+
+    public NotificationController(NotificationUseCase useCase, RealtimeStreamUseCase streamUseCase) {
+        this.useCase = useCase;
+        this.streamUseCase = streamUseCase;
+    }
+
+    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "Subscribe to real-time notification and messaging events", description = "Opens an authenticated Server-Sent Events stream for the current user.")
+    public SseEmitter stream(Principal user, HttpServletResponse response) {
+        response.setHeader("X-Accel-Buffering", "no");
+        response.setHeader("Cache-Control", "no-store");
+        SseEmitter emitter = new SseEmitter(300_000L);
+        AutoCloseable subscription = streamUseCase.subscribe(UUID.fromString(user.getName()), event -> {
+            try {
+                emitter.send(SseEmitter.event().name(event.type()).data(event));
+            } catch (IOException ex) {
+                emitter.completeWithError(ex);
+            }
+        });
+        Runnable cleanup = () -> {
+            try {
+                subscription.close();
+            } catch (Exception ignored) {
+            }
+        };
+        emitter.onCompletion(cleanup);
+        emitter.onTimeout(() -> {
+            cleanup.run();
+            emitter.complete();
+        });
+        emitter.onError(ex -> cleanup.run());
+        try {
+            emitter.send(SseEmitter.event().name("connected").data(Map.of("status", "ok")));
+        } catch (IOException ex) {
+            cleanup.run();
+            emitter.completeWithError(ex);
+        }
+        return emitter;
+    }
     @GetMapping
     @Operation(summary="List my notifications", description="Newest first, stable UUID tie-breaker. page is zero-based and clamped to 0; size defaults to 20 and is clamped to 1..50. unreadOnly defaults to false. Returns content,totalElements,totalPages,page; each item has id,kind,title,message,href,createdAt,readAt (null when unread). Recipient IDs, event keys, actors and internal notes are excluded. Reading the list does not mark items read.")
     public ApiResponse<Page<Notification>> list(Principal user, @RequestParam(defaultValue="false") boolean unreadOnly,
