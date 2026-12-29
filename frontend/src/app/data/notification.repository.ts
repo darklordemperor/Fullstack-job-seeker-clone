@@ -24,6 +24,9 @@ export class NotificationRepository implements NotificationRepositoryPort {
   markRead(id: string): Observable<InboxNotification> {
     return this.unwrap(this.http.patch<ApiResponse<InboxNotification>>(`${this.url}/${encodeURIComponent(id)}/read`, {}));
   }
+  markAllRead(): Observable<{ updatedCount: number }> {
+    return this.unwrap(this.http.post<ApiResponse<{ updatedCount: number }>>(`${this.url}/read-all`, {}));
+  }
   getPreferences(): Observable<NotificationPreferences> {
     return this.unwrap(this.http.get<ApiResponse<NotificationPreferences>>(`${environment.apiUrl}/account/notification-preferences`));
   }

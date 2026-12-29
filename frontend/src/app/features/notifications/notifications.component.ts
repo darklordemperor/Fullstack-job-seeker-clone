@@ -23,6 +23,9 @@ import { notificationTarget } from '../../domain/notification-target';
       <div><p class="text-sm font-semibold text-blue-700">{{ ('Your workspace' | t) }}</p><h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950">{{ ('Notifications' | t) }}</h1>
       <p class="mt-3 max-w-xl text-sm leading-6 text-slate-600">{{ language.text('Stay up to date with job matches, applications and interviews. Open an update to see the latest details.','ติดตามงานที่ตรงเงื่อนไข ใบสมัคร และการสัมภาษณ์ เปิดรายการเพื่อดูข้อมูลล่าสุด') }}</p></div>
       <div class="flex flex-wrap gap-2">
+        @if ((store.unreadCount() ?? 0) > 0) {
+          <button type="button" class="min-h-11 rounded-lg border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-900 hover:bg-blue-100 disabled:opacity-50" [disabled]="store.loading() || !!store.busyId()" (click)="store.markAllRead()">{{ language.text('Mark all read', 'อ่านทั้งหมด') }}</button>
+        }
         <button type="button" class="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50" (click)="togglePrefs()">{{ language.text('Preferences', 'ตั้งค่าการแจ้งเตือน') }}</button>
         <button type="button" class="min-h-11 rounded-lg border border-slate-300 bg-white px-5 text-sm font-semibold text-blue-900 hover:bg-blue-50 disabled:opacity-50" [disabled]="store.loading() || !!store.busyId()" (click)="store.load(store.page())">{{ ('Refresh' | t) }}</button>
       </div>

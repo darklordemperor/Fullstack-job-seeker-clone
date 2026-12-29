@@ -10,4 +10,5 @@ public interface NotificationPort {
     Page<Notification> list(UUID recipient, boolean unreadOnly, int page, int size);
     long unreadCount(UUID recipient);
     Notification markRead(UUID recipient, UUID id);
+    int markAllRead(UUID recipient);
 }

@@ -46,6 +46,9 @@ public class JdbcNotificationAdapter implements NotificationPort {
         return jdbc.query("update notifications set read_at=coalesce(read_at,now()) where id=? and recipient_id=? returning "+FIELDS,
             (rs,n)->row(rs),id,recipient).stream().findFirst().orElseThrow(()->new ResourceNotFoundException("Notification not found"));
     }
+    public int markAllRead(UUID recipient) {
+        return jdbc.update("update notifications set read_at=now() where recipient_id=? and read_at is null", recipient);
+    }
     private Notification row(ResultSet rs) throws SQLException {
         var read=rs.getTimestamp("read_at");
         return new Notification(rs.getObject("id",UUID.class),Notification.Kind.valueOf(rs.getString("kind")),rs.getString("title"),

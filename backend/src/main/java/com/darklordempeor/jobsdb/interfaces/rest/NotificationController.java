@@ -81,4 +81,9 @@ public class NotificationController {
     @PatchMapping("/{id}/read")
     @Operation(summary="Mark my notification read",description="No body required. Idempotent: repeated calls preserve the original readAt. Returns the updated public inbox item. Unknown and other-account IDs both return 404.")
     public ApiResponse<Notification> read(Principal user,@PathVariable UUID id) { return ApiResponse.success(useCase.markRead(UUID.fromString(user.getName()),id),"Notification marked read"); }
+    @PostMapping("/read-all")
+    @Operation(summary="Mark all unread notifications read for the authenticated account")
+    public ApiResponse<Map<String, Integer>> readAll(Principal user) {
+        return ApiResponse.success(Map.of("updatedCount", useCase.markAllRead(UUID.fromString(user.getName()))), "All notifications marked read");
+    }
 }

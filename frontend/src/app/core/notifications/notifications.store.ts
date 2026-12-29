@@ -54,6 +54,16 @@ export const NotificationsStore = signalStore(
         } catch (error) { if (session === generation) patchState(store, { actionError: message(error) }); }
         finally { if (session === generation) patchState(store, { busyId: '' }); }
       },
+      async markAllRead(): Promise<void> {
+        if (!userId || store.busyId() || !repo.markAllRead) return;
+        const session = generation;
+        patchState(store, { busyId: 'ALL', actionError: '' });
+        try {
+          await firstValueFrom(repo.markAllRead());
+          if (session === generation) await load(0, store.unreadOnly());
+        } catch (error) { if (session === generation) patchState(store, { actionError: message(error) }); }
+        finally { if (session === generation) patchState(store, { busyId: '' }); }
+      },
     };
   }),
   withHooks({ onInit(store, auth = inject(AuthStore), session = inject(SessionService, { optional: true }), realtime = inject(RealtimeEventsService)) {

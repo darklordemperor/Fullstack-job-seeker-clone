@@ -15,6 +15,7 @@ export interface NotificationRepositoryPort {
   list(page: number, unreadOnly: boolean): Observable<PagedResponse<InboxNotification>>;
   unreadCount(): Observable<{ unreadCount: number }>;
   markRead(id: string): Observable<InboxNotification>;
+  markAllRead?(): Observable<{ updatedCount: number }>;
   getPreferences?(): Observable<NotificationPreferences>;
   savePreferences?(prefs: Omit<NotificationPreferences, 'updatedAt'>): Observable<NotificationPreferences>;
 }

@@ -163,6 +163,7 @@ export const API_ENDPOINTS: readonly ApiEndpointContract[] = [
   { method: 'GET', path: '/api/jobs/sitemap.xml', controller: 'JobSitemapController' },
   { method: 'GET', path: '/api/notifications', controller: 'NotificationController' },
   { method: 'PATCH', path: '/api/notifications/{id}/read', controller: 'NotificationController' },
+  { method: 'POST', path: '/api/notifications/read-all', controller: 'NotificationController' },
   { method: 'GET', path: '/api/notifications/stream', controller: 'NotificationController' },
   { method: 'GET', path: '/api/notifications/unread-count', controller: 'NotificationController' },
 ] as const;

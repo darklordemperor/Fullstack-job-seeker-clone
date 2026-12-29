@@ -20,4 +20,5 @@ public class NotificationUseCase {
     @Transactional(readOnly=true)
     public UnreadCount unreadCount(UUID user) { return new UnreadCount(notifications.unreadCount(user)); }
     public Notification markRead(UUID user, UUID id) { return notifications.markRead(user,id); }
+    public int markAllRead(UUID user) { return notifications.markAllRead(user); }
 }

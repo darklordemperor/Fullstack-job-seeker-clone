@@ -18,6 +18,8 @@ class NotificationUseCaseTest {
         when(port.unreadCount(user)).thenReturn(7L);
         assertThat(useCase.unreadCount(user).unreadCount()).isEqualTo(7);
         useCase.markRead(user,id); verify(port).markRead(user,id);
+        when(port.markAllRead(user)).thenReturn(4);
+        assertThat(useCase.markAllRead(user)).isEqualTo(4);
     }
     @Test void MissingAndOtherAccountIdsStayNotFound() {
         when(port.markRead(user,id)).thenThrow(new ResourceNotFoundException("Notification not found"));

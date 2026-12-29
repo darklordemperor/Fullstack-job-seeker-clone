@@ -1,5 +1,5 @@
 {
-  "endpointCount": 159,
+  "endpointCount": 160,
   "endpoints": [
     {
       "method": "GET",
@@ -784,6 +784,11 @@
     {
       "method": "PATCH",
       "path": "/api/notifications/{id}/read",
+      "controller": "NotificationController"
+    },
+    {
+      "method": "POST",
+      "path": "/api/notifications/read-all",
       "controller": "NotificationController"
     },
     {
