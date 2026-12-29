@@ -16,5 +16,5 @@ create index if not exists idx_notifications_recipient_unread_created
     on notifications(recipient_id, created_at desc, id desc)
     where read_at is null;
 
-create index if not exists idx_saved_jobs_seeker_saved_at
-    on saved_jobs(job_seeker_id, saved_at desc);
+create index if not exists idx_email_outbox_state_created
+    on email_outbox(state, created_at);

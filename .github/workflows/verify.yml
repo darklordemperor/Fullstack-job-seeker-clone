@@ -131,6 +131,22 @@ jobs:
       - run: docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.dev.yml config --quiet
       - run: docker compose --env-file .env.example -p jobsdb-verification -f docker-compose.yml -f docker-compose.verify.yml config --quiet
       - run: docker compose --env-file .env.example --profile mail config --quiet
+      - run: docker compose --env-file .env.example -f docker-compose.yml -f docker-compose.observability.yml config --quiet
+  security-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Trivy filesystem vulnerability and misconfiguration scan
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: "."
+          scanners: vuln,misconfig,secret
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          format: table
+          exit-code: "0"
   production-containers:
     runs-on: ubuntu-latest
     timeout-minutes: 30
