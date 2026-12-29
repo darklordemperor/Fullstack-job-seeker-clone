@@ -1,4 +1,6 @@
 import { InjectionToken } from '@angular/core';
+import { JobTemplateRepositoryPort } from '../../domain/repositories/job-template.repository.port';
+export const JOB_TEMPLATE_REPOSITORY = new InjectionToken<JobTemplateRepositoryPort>('JobTemplateRepository');
 import { CandidateLinksRepositoryPort } from '../../domain/repositories/candidate-links.repository.port';
 export const CANDIDATE_LINKS_REPOSITORY = new InjectionToken<CandidateLinksRepositoryPort>('CandidateLinksRepository');
 import { ApplicantTagNoteRepositoryPort } from '../../domain/repositories/applicant-tag-note.repository.port';

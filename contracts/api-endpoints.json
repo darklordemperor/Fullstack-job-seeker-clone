@@ -1,5 +1,5 @@
 {
-  "endpointCount": 135,
+  "endpointCount": 138,
   "endpoints": [
     {
       "method": "POST",
@@ -295,6 +295,21 @@
       "method": "GET",
       "path": "/api/employer/interviews/{interviewId}/scorecard/history",
       "controller": "ScorecardController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/employer/job-templates",
+      "controller": "JobTemplateController"
+    },
+    {
+      "method": "POST",
+      "path": "/api/employer/job-templates",
+      "controller": "JobTemplateController"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/employer/job-templates/{templateId}",
+      "controller": "JobTemplateController"
     },
     {
       "method": "GET",

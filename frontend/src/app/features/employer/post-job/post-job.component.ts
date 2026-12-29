@@ -8,6 +8,8 @@ import { JobEditorStore } from './job-editor.store';
 import { EmploymentType,WorkMode } from '../../../domain/job.model';
 import { JobArrangementFieldsComponent } from '../../../shared/ui/job-arrangement-fields.component';
 import { ScreeningQuestionsEditorComponent } from './screening-questions-editor.component';
+import { JobTemplatesBarComponent } from './job-templates-bar.component';
+import { JobTemplate } from '../../../domain/repositories/job-template.repository.port';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 
@@ -15,7 +17,7 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
   selector: 'app-post-job',
   standalone: true,
   providers: [JobEditorStore],
-  imports: [SystemMessagePipe,TranslatePipe,FormsModule, RouterLink,JobArrangementFieldsComponent,SkeletonComponent,ScreeningQuestionsEditorComponent],
+  imports: [SystemMessagePipe,TranslatePipe,FormsModule, RouterLink,JobArrangementFieldsComponent,SkeletonComponent,ScreeningQuestionsEditorComponent,JobTemplatesBarComponent],
   template: `
     <main class="shell max-w-3xl py-8">
       <h1 class="mt-4 text-2xl font-bold">{{ store.job() ? (('Edit job' | t)) : (('Post a job' | t)) }}</h1>
@@ -46,6 +48,9 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
           </div>
         </section>
       } @else {
+      <app-job-templates-bar
+        [currentDraft]="{ title: title(), description: description(), location: location(), salaryMin: salaryMin(), salaryMax: salaryMax(), salaryCurrency: currency(), employmentType: employmentType(), workMode: workMode() }"
+        (templateApplied)="applyTemplate($event)" />
       <form class="card-surface mt-6 p-6" (ngSubmit)="save('DRAFT')">
         <fieldset class="grid min-w-0 gap-4" [disabled]="store.loading() || store.saving() || !!store.error()">
         <label for="job-title" class="grid gap-2 text-sm font-semibold">
@@ -116,6 +121,17 @@ export class PostJobComponent implements OnInit {
     this.title.set(job.title); this.description.set(job.description); this.location.set(job.location ?? '');
     this.salaryMin.set(job.salaryMin ?? null); this.salaryMax.set(job.salaryMax ?? null); this.currency.set(job.salaryCurrency ?? 'THB');
     this.employmentType.set(job.employmentType??null);this.workMode.set(job.workMode??null);
+  }
+
+  protected applyTemplate(tpl: JobTemplate): void {
+    this.title.set(tpl.title);
+    this.description.set(tpl.description);
+    this.location.set(tpl.location ?? '');
+    this.salaryMin.set(tpl.salaryMin ?? null);
+    this.salaryMax.set(tpl.salaryMax ?? null);
+    this.currency.set(tpl.salaryCurrency ?? 'THB');
+    this.employmentType.set(tpl.employmentType ?? null);
+    this.workMode.set(tpl.workMode ?? null);
   }
 
   protected async save(status: 'ACTIVE' | 'DRAFT'): Promise<void> {
