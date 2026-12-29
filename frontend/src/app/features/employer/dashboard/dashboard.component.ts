@@ -5,6 +5,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { EMPLOYER_REPOSITORY } from '../../../core/di/repository.tokens';
+import { LanguageService } from '../../../core/i18n/language.service';
 import { EmployerStats } from '../../../domain/hiring.model';
 import { Job } from '../../../domain/job.model';
 import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
@@ -17,8 +18,13 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
         <div><p class="text-sm font-semibold text-blue-700">{{ ('Hiring overview' | t) }}</p><h1 class="mt-1 text-3xl font-bold">{{ ('Employer dashboard' | t) }}</h1></div>
         <a routerLink="/employer/post-job" class="rounded bg-pink-600 px-6 py-3 font-bold text-white">{{ ('Post a job' | t) }}</a>
       </div>
-      <a routerLink="/employer/interviews" class="mt-5 inline-block rounded-lg border px-4 py-3 text-sm font-bold">{{ ('Upcoming interviews →' | t) }}</a>
-      <a routerLink="/employer/analytics" class="ml-0 mt-5 inline-block rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-900 sm:ml-3">{{ ('Hiring analytics →' | t) }}</a>
+      <div class="mt-5 flex flex-wrap gap-3">
+        <a routerLink="/employer/interviews" class="rounded-lg border px-4 py-3 text-sm font-bold">{{ ('Upcoming interviews →' | t) }}</a>
+        <a routerLink="/employer/analytics" class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-900">{{ ('Hiring analytics →' | t) }}</a>
+        <a routerLink="/employer/team" class="rounded-lg border border-slate-300 px-4 py-3 text-sm font-bold">{{ language.text('Hiring team →', 'ทีมงานสรรหา →') }}</a>
+        <a routerLink="/employer/candidates" class="rounded-lg border border-slate-300 px-4 py-3 text-sm font-bold">{{ language.text('Discover candidates →', 'ค้นหาผู้สมัคร →') }}</a>
+        <a routerLink="/employer/settings" class="rounded-lg border border-slate-300 px-4 py-3 text-sm font-bold">{{ language.text('Company profile →', 'โปรไฟล์บริษัท →') }}</a>
+      </div>
       @if (error()) { <p role="alert" class="mt-6 rounded bg-red-50 p-4 text-red-800">{{ (error() | systemMessage) }} <button class="underline" (click)="load()">{{ ('Retry' | t) }}</button></p> }
       @if (loading()) {
         <p role="status" class="sr-only">{{ ('Loading your hiring overview…' | t) }}</p>
@@ -50,7 +56,7 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
         <section class="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           @for (metric of metrics(); track metric.label) { <article class="card-surface p-5"><p class="text-sm text-slate-500">{{ (metric.label | t) }}</p><p class="mt-3 text-3xl font-bold">{{ (metric.value | localNumber) }}</p></article> }
         </section>
-        <section class="card-surface mt-8 p-6"><div class="flex items-center justify-between gap-3"><h2 class="font-bold">{{ ('Recent jobs' | t) }}</h2><a routerLink="/employer/manage-jobs" class="text-sm font-semibold text-blue-800">{{ ('Manage all jobs →' | t) }}</a></div>
+        <section class="card-surface mt-8 p-6"><div class="flex items-center justify-between gap-3"><h2 class="font-bold">{{ language.text('Top jobs by applicants', 'ประกาศงานที่มีผู้สมัครสูงสุด') }}</h2><a routerLink="/employer/manage-jobs" class="text-sm font-semibold text-blue-800">{{ ('Manage all jobs →' | t) }}</a></div>
           @for (job of jobs(); track job.id) { <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><div><p class="font-semibold">{{ job.title }}</p><p class="mt-1 text-xs text-slate-500">{{ (job.status | t) }} · {{ (job.applicants | localNumber) }} {{ ('applicants' | t) }}</p></div><a [routerLink]="['/employer/applicants',job.id]" class="text-sm font-semibold text-blue-800">{{ ('Review applicants' | t) }}</a></div> }
           @empty { <p class="mt-5 text-sm text-slate-500">{{ ('Create your first job to start receiving applications.' | t) }}</p> }
         </section>
@@ -59,6 +65,7 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
 })
 export class EmployerDashboardComponent implements OnInit {
   private readonly repo = inject(EMPLOYER_REPOSITORY);
+  protected readonly language = inject(LanguageService);
   protected readonly stats = signal<EmployerStats | null>(null);
   protected readonly jobs = signal<Job[]>([]);
   protected readonly error = signal('');
@@ -72,7 +79,11 @@ export class EmployerDashboardComponent implements OnInit {
   ngOnInit(): void { void this.load(); }
   protected async load(): Promise<void> {
     this.loading.set(true); this.error.set('');
-    try { const [stats, jobs] = await Promise.all([firstValueFrom(this.repo.stats()), firstValueFrom(this.repo.jobs())]); this.stats.set(stats); this.jobs.set(jobs.slice(0, 5)); }
+    try {
+      const [stats, jobs] = await Promise.all([firstValueFrom(this.repo.stats()), firstValueFrom(this.repo.jobs())]);
+      this.stats.set(stats);
+      this.jobs.set([...jobs].sort((a, b) => (b.applicants ?? 0) - (a.applicants ?? 0)).slice(0, 5));
+    }
     catch { this.error.set('Unable to load your hiring overview.'); }
     finally { this.loading.set(false); }
   }
