@@ -1,5 +1,5 @@
 {
-  "endpointCount": 143,
+  "endpointCount": 145,
   "endpoints": [
     {
       "method": "POST",
@@ -45,6 +45,11 @@
       "method": "PATCH",
       "path": "/api/admin/jobs/{id}/close",
       "controller": "AdminController"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/jobs/expire-overdue",
+      "controller": "JobLifecycleController"
     },
     {
       "method": "GET",
@@ -364,6 +369,11 @@
     {
       "method": "POST",
       "path": "/api/employer/jobs/{jobId}/clone",
+      "controller": "JobLifecycleController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/employer/jobs/{jobId}/expiration",
       "controller": "JobLifecycleController"
     },
     {

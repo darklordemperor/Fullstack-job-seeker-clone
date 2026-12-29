@@ -53,8 +53,13 @@ class JobLifecycleUseCaseTest {
         assertEquals(JobStatus.ACTIVE, renewed.job().status());
         verify(port).setExpiration(eq(jobId), eq(NOW.plus(Duration.ofDays(30))));
 
+        when(port.getExpiration(jobId)).thenReturn(Optional.of(NOW.plus(Duration.ofDays(30))));
+        assertEquals(Optional.of(NOW.plus(Duration.ofDays(30))), useCase.getExpiration(employerId, jobId));
+
         when(port.closeExpiredActiveJobs(NOW)).thenReturn(3);
         assertEquals(3, useCase.closeExpiredJobs());
+        when(port.closeExpiredActiveJobs(NOW)).thenReturn(0);
+        assertEquals(0, useCase.closeExpiredJobs());
 
         assertThrows(ForbiddenException.class, () -> useCase.cloneJob(UUID.randomUUID(), jobId));
         assertThrows(ResourceNotFoundException.class, () -> useCase.renewJob(employerId, UUID.randomUUID(), 15));

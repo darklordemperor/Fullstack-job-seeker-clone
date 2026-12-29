@@ -10,7 +10,10 @@ import com.darklordempeor.jobsdb.domain.repository.JobRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -19,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class JobLifecycleUseCase {
+    private static final Logger log = LoggerFactory.getLogger(JobLifecycleUseCase.class);
     private final JobRepository jobs;
     private final JobEnrichment enrichment;
     private final JobLifecyclePort lifecycle;
@@ -75,9 +79,19 @@ public class JobLifecycleUseCase {
         return enrichment.enrich(active);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<Instant> getExpiration(UUID employerId, UUID jobId) {
+        ownedJob(employerId, jobId);
+        return lifecycle.getExpiration(jobId);
+    }
+
     @Scheduled(fixedDelayString = "${jobs.expiration.poll-ms:60000}")
     public int closeExpiredJobs() {
-        return lifecycle.closeExpiredActiveJobs(Instant.now(clock));
+        int closed = lifecycle.closeExpiredActiveJobs(Instant.now(clock));
+        if (closed > 0) {
+            log.info("Closed {} expired active job(s)", closed);
+        }
+        return closed;
     }
 
     private Job ownedJob(UUID employerId, UUID jobId) {
