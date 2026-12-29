@@ -10,6 +10,8 @@ import { catchError, firstValueFrom, map, of, startWith, switchMap, Subject } fr
 import { JOB_REPORT_REPOSITORY, JOB_REPOSITORY } from '../../../core/di/repository.tokens';
 import { SessionService } from '../../../core/auth/session.service';
 import { JobReportReason } from '../../../domain/repositories/job-report.repository.port';
+import { SalaryInsights } from '../../../domain/repositories/job.repository.port';
+import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
 import { Job } from '../../../domain/job.model';
 import { SalaryRangePipe } from '../../../shared/pipes/salary-range.pipe';
 import { JobActionsComponent } from '../job-actions.component';
@@ -20,7 +22,7 @@ import { jobAttributeLabel } from '../../../shared/ui/job-arrangement-fields.com
 
 interface DetailState { job: Job | null; loading: boolean; error: string }
 @Component({
-  selector: 'app-job-detail', standalone: true, imports: [TranslatePipe, FormsModule, SalaryRangePipe, JobActionsComponent, RouterLink, SkeletonComponent],
+  selector: 'app-job-detail', standalone: true, imports: [TranslatePipe, FormsModule, LocaleNumberPipe, SalaryRangePipe, JobActionsComponent, RouterLink, SkeletonComponent],
   template: `
     <main class="shell max-w-3xl py-8">
       <a routerLink="/jobs" class="text-sm font-semibold text-blue-800">{{ ('← Browse jobs' | t) }}</a>
@@ -105,7 +107,35 @@ interface DetailState { job: Job | null; loading: boolean; error: string }
               <p role="alert" class="mt-3 text-xs font-semibold text-red-700">{{ reportError() }}</p>
             }
             <h2 class="mt-8 text-lg font-bold">{{ ('About this opportunity' | t) }}</h2>
-            <p class="mt-4 whitespace-pre-line text-sm leading-7 text-slate-700">{{ job.description }}</p></section>
+            <p class="mt-4 whitespace-pre-line text-sm leading-7 text-slate-700">{{ job.description }}</p>
+            @if (salaryInsights(); as insight) {
+              @if (insight.sampleSize > 0 && insight.marketAverage !== null) {
+                <section class="mt-8 rounded-xl border border-blue-100 bg-blue-50/50 p-5" [attr.aria-label]="language.text('Market salary benchmark', 'เปรียบเทียบเงินเดือนตลาด')">
+                  <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 class="text-base font-bold text-slate-900">{{ language.text('Market salary insights', 'ข้อมูลเปรียบเทียบเงินเดือนตลาด') }}</h2>
+                    <span class="text-xs text-slate-500">
+                      {{ insight.locationScope === 'ALL' ? language.text('All locations', 'ทุกพื้นที่') : insight.locationScope }} ·
+                      {{ insight.sampleSize | localNumber }} {{ language.text('active jobs', 'งานที่เปิดรับ') }}
+                    </span>
+                  </div>
+                  <div class="mt-4 grid gap-3 sm:grid-cols-3 text-sm">
+                    <div class="rounded-lg bg-white p-3">
+                      <p class="text-xs text-slate-500">{{ language.text('Market low', 'ต่ำสุดในตลาด') }}</p>
+                      <p class="mt-1 font-bold text-slate-900">{{ insight.currency }} {{ (insight.marketMin ?? 0) | localNumber }}</p>
+                    </div>
+                    <div class="rounded-lg bg-white p-3 ring-1 ring-blue-200">
+                      <p class="text-xs text-blue-700 font-semibold">{{ language.text('Market average', 'ค่าเฉลี่ยตลาด') }}</p>
+                      <p class="mt-1 font-bold text-blue-900">{{ insight.currency }} {{ insight.marketAverage | localNumber }}</p>
+                    </div>
+                    <div class="rounded-lg bg-white p-3">
+                      <p class="text-xs text-slate-500">{{ language.text('Market high', 'สูงสุดในตลาด') }}</p>
+                      <p class="mt-1 font-bold text-slate-900">{{ insight.currency }} {{ (insight.marketMax ?? 0) | localNumber }}</p>
+                    </div>
+                  </div>
+                </section>
+              }
+            }
+          </section>
         </article>
       }
     </main>`,
@@ -128,6 +158,7 @@ export class JobDetailComponent {
   protected readonly reportSubmitting = signal(false);
   protected readonly reportMessage = signal('');
   protected readonly reportError = signal('');
+  protected readonly salaryInsights = signal<SalaryInsights | null>(null);
   protected label(value:string|null|undefined):string{return jobAttributeLabel(value,this.language);}
   protected readonly retry = new Subject<void>();
   protected readonly state = toSignal(this.route.paramMap.pipe(
@@ -154,6 +185,7 @@ export class JobDetailComponent {
       this.metaService.updateTag({ name: 'twitter:description', content: snippet });
       this.recentJobs.record({ id: job.id, title: job.title, companyName: job.companyName ?? '', location: job.location ?? '' });
       this.setJsonLd(job);
+      void this.loadSalaryInsights(job.id);
     });
     this.destroyRef.onDestroy(() => {
       this.doc.getElementById('job-posting-jsonld')?.remove();
@@ -202,6 +234,15 @@ export class JobDetailComponent {
 
   protected printPage(): void {
     this.doc.defaultView?.print?.();
+  }
+
+  private async loadSalaryInsights(jobId: string): Promise<void> {
+    if (!this.jobs.salaryInsights) return;
+    try {
+      this.salaryInsights.set(await firstValueFrom(this.jobs.salaryInsights(jobId)));
+    } catch {
+      this.salaryInsights.set(null);
+    }
   }
 
   protected isSignedIn(): boolean {

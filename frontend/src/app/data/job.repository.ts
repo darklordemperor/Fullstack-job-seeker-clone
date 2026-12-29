@@ -1,4 +1,4 @@
-import { JobRepositoryPort } from '../domain/repositories/job.repository.port';
+import { JobRepositoryPort, SalaryInsights, SimilarJobSummary } from '../domain/repositories/job.repository.port';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, of, throwError } from 'rxjs';
@@ -33,5 +33,11 @@ export class JobRepository implements JobRepositoryPort {
       return job ? of(job) : throwError(() => new Error('Job not found'));
     }
     return this.http.get<ApiResponse<Job>>(`${this.apiUrl}/jobs/${id}`).pipe(map(response => response.data));
+  }
+  salaryInsights(id: string): Observable<SalaryInsights> {
+    return this.http.get<ApiResponse<SalaryInsights>>(`${this.apiUrl}/jobs/${id}/salary-insights`).pipe(map(response => response.data));
+  }
+  similarJobs(id: string, limit = 4): Observable<SimilarJobSummary[]> {
+    return this.http.get<ApiResponse<SimilarJobSummary[]>>(`${this.apiUrl}/jobs/${id}/similar`, { params: { limit } }).pipe(map(response => response.data));
   }
 }
