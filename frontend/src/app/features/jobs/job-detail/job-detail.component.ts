@@ -1,6 +1,8 @@
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
-import { Component, inject } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Component, DestroyRef, effect, inject } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Meta, Title } from '@angular/platform-browser';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap, Subject } from 'rxjs';
@@ -62,6 +64,10 @@ export class JobDetailComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly jobs = inject(JOB_REPOSITORY);
   private readonly language=inject(LanguageService);
+  private readonly titleService = inject(Title);
+  private readonly metaService = inject(Meta);
+  private readonly doc = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
   protected label(value:string|null|undefined):string{return jobAttributeLabel(value,this.language);}
   protected readonly retry = new Subject<void>();
   protected readonly state = toSignal(this.route.paramMap.pipe(
@@ -71,4 +77,45 @@ export class JobDetailComponent {
       startWith({ job: null, loading: true, error: '' } as DetailState),
     )))),
   ), { initialValue: { job: null, loading: true, error: '' } as DetailState });
+
+  constructor() {
+    effect(() => {
+      const job = this.state().job;
+      if (!job) return;
+      this.titleService.setTitle(`${job.title} — ${job.companyName ?? 'JobsDB'}`);
+      this.metaService.updateTag({ name: 'description', content: (job.description ?? '').slice(0, 160) });
+      this.setJsonLd(job);
+    });
+    this.destroyRef.onDestroy(() => {
+      this.doc.getElementById('job-posting-jsonld')?.remove();
+    });
+  }
+
+  private setJsonLd(job: Job): void {
+    const ld: Record<string, unknown> = {
+      '@context': 'https://schema.org/',
+      '@type': 'JobPosting',
+      title: job.title,
+      description: job.description,
+      datePosted: job.createdAt,
+      hiringOrganization: { '@type': 'Organization', name: job.companyName ?? 'Employer' },
+      jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: job.location ?? '' } },
+    };
+    if (job.employmentType) ld['employmentType'] = job.employmentType;
+    if (job.salaryMin != null || job.salaryMax != null) {
+      ld['baseSalary'] = {
+        '@type': 'MonetaryAmount',
+        currency: job.salaryCurrency ?? 'THB',
+        value: { '@type': 'QuantitativeValue', minValue: job.salaryMin ?? undefined, maxValue: job.salaryMax ?? undefined, unitText: 'MONTH' },
+      };
+    }
+    let script = this.doc.getElementById('job-posting-jsonld') as HTMLScriptElement | null;
+    if (!script) {
+      script = this.doc.createElement('script');
+      script.id = 'job-posting-jsonld';
+      script.type = 'application/ld+json';
+      this.doc.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify(ld);
+  }
 }

@@ -1,5 +1,5 @@
 {
-  "endpointCount": 140,
+  "endpointCount": 141,
   "endpoints": [
     {
       "method": "POST",
@@ -680,6 +680,11 @@
       "method": "GET",
       "path": "/api/jobs/{jobId}/screening-questions",
       "controller": "ScreeningController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/jobs/sitemap.xml",
+      "controller": "JobSitemapController"
     },
     {
       "method": "GET",

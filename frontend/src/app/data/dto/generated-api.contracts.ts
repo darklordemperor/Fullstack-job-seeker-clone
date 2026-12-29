@@ -142,6 +142,7 @@ export const API_ENDPOINTS: readonly ApiEndpointContract[] = [
   { method: 'PUT', path: '/api/jobs/{id}', controller: 'EmployerController' },
   { method: 'PATCH', path: '/api/jobs/{id}/status', controller: 'EmployerController' },
   { method: 'GET', path: '/api/jobs/{jobId}/screening-questions', controller: 'ScreeningController' },
+  { method: 'GET', path: '/api/jobs/sitemap.xml', controller: 'JobSitemapController' },
   { method: 'GET', path: '/api/notifications', controller: 'NotificationController' },
   { method: 'PATCH', path: '/api/notifications/{id}/read', controller: 'NotificationController' },
   { method: 'GET', path: '/api/notifications/stream', controller: 'NotificationController' },
