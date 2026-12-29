@@ -25,7 +25,10 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
         <div><p class="text-xs font-bold uppercase tracking-widest text-blue-700">{{ ('Understand your hiring pipeline' | t) }}</p><h1 class="mt-2 text-3xl font-bold">{{ ('Hiring analytics' | t) }}</h1>
           <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-600">{{ language.text('Follow applications from submission to recorded hiring outcomes. Choose a submission period to see how that group has progressed.','ติดตามใบสมัครตั้งแต่ส่งจนถึงผลการจ้างงานที่บันทึกไว้ เลือกช่วงที่ส่งใบสมัครเพื่อดูความคืบหน้าของกลุ่มนั้น') }}</p></div>
         <span class="rounded-full bg-blue-50 px-4 py-2 text-xs font-bold text-blue-900">{{ ('Private employer report · UTC' | t) }}</span>
-        <button type="button" class="rounded-lg border border-blue-200 bg-white px-4 py-2 text-xs font-bold text-blue-800 hover:bg-blue-50 disabled:opacity-50" [disabled]="exporting()" (click)="exportCsv()">{{ language.text('Export CSV', 'ส่งออก CSV') }}</button>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="rounded-lg border border-blue-200 bg-white px-4 py-2 text-xs font-bold text-blue-800 hover:bg-blue-50 disabled:opacity-50" [disabled]="exporting()" (click)="exportCsv()">{{ language.text('Export CSV', 'ส่งออก CSV') }}</button>
+          <button type="button" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50" (click)="printReport()">{{ language.text('Print / PDF', 'พิมพ์ / PDF') }}</button>
+        </div>
       </header>
       <form class="card-surface mt-6 p-5 sm:p-6" (ngSubmit)="apply()">
         <div class="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.5fr_auto]">
@@ -95,6 +98,18 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
             <ol class="mt-6 space-y-6">@for (stage of report.funnel; track stage.status) {
               <li><div class="flex flex-wrap justify-between gap-2 text-sm"><span class="font-semibold">{{ (labels[stage.status] | t) }}</span><span>{{ stage.applications | localNumber }} · {{ stage.conversionPercent === null ? (('Not available' | t)) : (stage.conversionPercent | localNumber:'1.0-2') + '%' }}</span></div><div aria-hidden="true" class="mt-3 h-3 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-blue-700" [style.width.%]="stage.conversionPercent ?? 0"></div></div></li>
             }</ol>
+            @if (report.applications > 0 && report.funnel.length >= 3) {
+              <div class="mt-5 grid gap-3 rounded-lg bg-slate-50 p-4 text-xs sm:grid-cols-2">
+                <div>
+                  <p class="text-slate-500">{{ language.text('Submitted → Reviewing rate', 'อัตราผ่านเข้าสู่ขั้นพิจารณา') }}</p>
+                  <p class="mt-1 text-base font-bold text-blue-900">{{ stageRate(report.funnel[1].applications, report.funnel[0].applications) }}</p>
+                </div>
+                <div>
+                  <p class="text-slate-500">{{ language.text('Reviewing → Hired rate', 'อัตรารับเข้าทำงานจากผู้ผ่านพิจารณา') }}</p>
+                  <p class="mt-1 text-base font-bold text-emerald-800">{{ stageRate(report.funnel[2].applications, report.funnel[1].applications) }}</p>
+                </div>
+              </div>
+            }
             <p class="mt-6 border-t pt-4 text-xs leading-5 text-slate-500">{{ language.text('Review and hire stages use recorded status events. Rejections can happen before or after review. Incomplete older histories can make this funnel incomplete.','ขั้นพิจารณาและรับเข้าทำงานใช้เหตุการณ์สถานะที่บันทึกไว้ การปฏิเสธอาจเกิดก่อนหรือหลังพิจารณา ประวัติเก่าที่ไม่ครบจึงอาจทำให้ลำดับนี้ไม่สมบูรณ์') }}</p>
           </section>
           <section [attr.aria-label]="('Current application statuses' | t)" class="card-surface min-w-0 p-5 sm:p-6"><h2 class="text-lg font-bold">{{ ('Where applications are now' | t) }}</h2><p class="mt-2 text-sm leading-6 text-slate-500">{{ ('Current statuses for this same submission group, including applications with incomplete history.' | t) }}</p><dl class="mt-5 divide-y divide-slate-100">@for (status of report.currentStatuses; track status.status) { <div class="flex justify-between gap-3 py-4 text-sm"><dt>{{ (statusLabels[status.status] | t) }}</dt><dd class="font-bold">{{ status.applications | localNumber }}</dd></div> }</dl></section>
@@ -141,6 +156,13 @@ export class AnalyticsComponent {
   }
   protected reset() { this.filters.set(analyticsDefaults()); void this.apply(); }
   protected retry() { void this.store.load(this.appliedFilters); }
+  protected printReport(): void {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') window.print();
+  }
+  protected stageRate(numerator: number, denominator: number): string {
+    if (denominator <= 0) return '—';
+    return `${Math.round((numerator / denominator) * 1000) / 10}%`;
+  }
   protected async exportCsv(): Promise<void> {
     if (!this.analyticsRepo?.exportCsv || this.exporting()) return;
     this.exporting.set(true);
