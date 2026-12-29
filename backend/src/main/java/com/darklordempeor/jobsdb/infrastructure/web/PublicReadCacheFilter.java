@@ -18,7 +18,7 @@ public class PublicReadCacheFilter extends OncePerRequestFilter {
         if ("GET".equalsIgnoreCase(request.getMethod())
                 && request.getHeader(HttpHeaders.AUTHORIZATION) == null) {
             String path = request.getRequestURI();
-            if ("/api/jobs/sitemap.xml".equals(path)) {
+            if ("/api/jobs/sitemap.xml".equals(path) || "/api/jobs/feed.xml".equals(path)) {
                 setCacheControlIfAbsent(response, "public, max-age=300");
             } else if (isPublicCatalogPath(path)) {
                 setCacheControlIfAbsent(response, "public, max-age=30");
