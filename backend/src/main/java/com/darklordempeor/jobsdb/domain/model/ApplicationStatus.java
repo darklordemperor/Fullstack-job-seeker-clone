@@ -4,5 +4,6 @@ public enum ApplicationStatus {
 	SUBMITTED,
 	REVIEWING,
 	REJECTED,
-	HIRED
+	HIRED,
+	WITHDRAWN
 }

@@ -1,6 +1,9 @@
 import { Routes } from '@angular/router';
 
 export const authRoutes: Routes = [
+  {path:'forgot-password',data:{mode:'forgot'},loadComponent:()=>import('./account-security/account-security.component').then(m=>m.AccountSecurityComponent)},
+  {path:'reset-password',data:{mode:'reset'},loadComponent:()=>import('./account-security/account-security.component').then(m=>m.AccountSecurityComponent)},
+  {path:'verify-email',data:{mode:'verify'},loadComponent:()=>import('./account-security/account-security.component').then(m=>m.AccountSecurityComponent)},
   {
     path: 'login',
     loadComponent: () => import('./login/login.component').then((m) => m.LoginComponent),

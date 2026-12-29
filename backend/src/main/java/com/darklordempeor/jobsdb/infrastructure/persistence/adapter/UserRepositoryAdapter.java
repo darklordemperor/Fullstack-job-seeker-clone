@@ -21,7 +21,7 @@ public class UserRepositoryAdapter implements UserRepository {
 
 	@Override
 	public User save(User user) {
-		return toDomain(users.save(toEntity(user)));
+		return toDomain(users.saveAndFlush(toEntity(user)));
 	}
 
 	@Override

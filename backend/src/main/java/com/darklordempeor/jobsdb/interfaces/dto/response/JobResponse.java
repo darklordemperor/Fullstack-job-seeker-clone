@@ -13,5 +13,7 @@ public record JobResponse(
 		Integer salaryMax,
 		String salaryCurrency,
 		String status,
-		Instant createdAt) {
+		Instant createdAt, String companyName, long applicants,
+        com.darklordempeor.jobsdb.domain.model.EmploymentType employmentType,
+        com.darklordempeor.jobsdb.domain.model.WorkMode workMode) {
 }

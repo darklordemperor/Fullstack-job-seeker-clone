@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Allow: /jobs
+Allow: /companies
+Disallow: /admin
+Disallow: /employer
+Disallow: /job-seeker
+Disallow: /account
+Disallow: /notifications
+
+Sitemap: /api/jobs/sitemap.xml

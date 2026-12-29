@@ -34,6 +34,12 @@ public class JobEntity {
 	private Integer salaryMax;
 	@Column(name = "salary_currency")
 	private String salaryCurrency;
+    @Enumerated(EnumType.STRING)
+    @Column(name="employment_type")
+    private com.darklordempeor.jobsdb.domain.model.EmploymentType employmentType;
+    @Enumerated(EnumType.STRING)
+    @Column(name="work_mode")
+    private com.darklordempeor.jobsdb.domain.model.WorkMode workMode;
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private JobStatus status;

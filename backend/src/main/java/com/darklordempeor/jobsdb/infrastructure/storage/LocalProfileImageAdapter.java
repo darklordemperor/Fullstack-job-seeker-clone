@@ -1,5 +1,6 @@
 package com.darklordempeor.jobsdb.infrastructure.storage;
 
+import com.darklordempeor.jobsdb.application.port.ObjectStoragePort;
 import com.darklordempeor.jobsdb.application.port.ProfileImagePort;
 import com.darklordempeor.jobsdb.domain.exception.DomainException;
 import java.awt.Graphics2D;
@@ -15,6 +16,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -24,9 +26,21 @@ public class LocalProfileImageAdapter implements ProfileImagePort {
 	private static final int AVATAR_SIZE = 256;
 	private static final Set<String> ALLOWED_EXTENSIONS = Set.of(".jpg", ".jpeg", ".png");
 	private final Path uploadDirectory;
+	private final ObjectStoragePort objectStorage;
+	private final boolean replicateToObjectStorage;
 
-	public LocalProfileImageAdapter(@Value("${uploads.directory:uploads}") String uploadDirectory) {
+	public LocalProfileImageAdapter(String uploadDirectory) {
+		this(uploadDirectory, null, false);
+	}
+
+	@Autowired
+	public LocalProfileImageAdapter(
+			@Value("${uploads.directory:uploads}") String uploadDirectory,
+			@Autowired(required = false) ObjectStoragePort objectStorage,
+			@Value("${storage.s3.enabled:false}") boolean replicateToObjectStorage) {
 		this.uploadDirectory = Path.of(uploadDirectory).toAbsolutePath().normalize();
+		this.objectStorage = objectStorage;
+		this.replicateToObjectStorage = replicateToObjectStorage;
 	}
 
 	@Override
@@ -44,8 +58,12 @@ public class LocalProfileImageAdapter implements ProfileImagePort {
 		try {
 			Path profileImages = uploadDirectory.resolve("profile-images");
 			Files.createDirectories(profileImages);
+			byte[] resized = resizeAvatar(bytes);
 			String filename = userId + "-" + UUID.randomUUID() + ".png";
-			Files.write(profileImages.resolve(filename), resizeAvatar(bytes), StandardOpenOption.CREATE_NEW);
+			Files.write(profileImages.resolve(filename), resized, StandardOpenOption.CREATE_NEW);
+			if (replicateToObjectStorage && objectStorage != null) {
+				objectStorage.put("profile-images/" + filename, "image/png", resized);
+			}
 			return "/uploads/profile-images/" + filename;
 		} catch (IOException ex) {
 			throw new DomainException("Could not save profile image");
