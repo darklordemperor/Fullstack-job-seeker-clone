@@ -1,8 +1,11 @@
 import { SystemMessagePipe } from '../../../core/i18n/system-message.pipe';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
-import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import { SessionService } from '../../../core/auth/session.service';
+import { ACCOUNT_REPOSITORY } from '../../../core/di/repository.tokens';
 import { validNewPassword } from '../../../domain/password.rules';
 import { AccountSecurityStore } from './account-security.store';
 import { LanguageService } from '../../../core/i18n/language.service';
@@ -71,6 +74,15 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
                 {{ language.text('Sign out all devices', 'ออกจากระบบทุกอุปกรณ์') }}
               </button>
             </section>
+            @if(isJobSeeker()){
+              <section class="card-surface mt-6 p-6">
+                <h2 class="font-bold">{{ language.text('Personal data export', 'ส่งออกข้อมูลส่วนตัว') }}</h2>
+                <p class="mt-2 text-sm text-slate-600">{{ language.text('Download a JSON copy of your profile, portfolio links, applications, and saved jobs.', 'ดาวน์โหลดสำเนาโปรไฟล์ ลิงก์ผลงาน ใบสมัคร และงานที่บันทึกไว้ในรูปแบบ JSON') }}</p>
+                <button type="button" class="mt-4 min-h-11 rounded border border-blue-300 bg-blue-50 px-5 py-2.5 text-sm font-bold text-blue-900 hover:bg-blue-100 disabled:opacity-50" [disabled]="exporting()" (click)="downloadData()">
+                  {{ exporting() ? language.text('Preparing…', 'กำลังเตรียมไฟล์…') : language.text('Download my data (JSON)', 'ดาวน์โหลดข้อมูลของฉัน (JSON)') }}
+                </button>
+              </section>
+            }
           }
         }
       }
@@ -79,6 +91,10 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
 export class AccountSecurityComponent implements OnInit {
   protected readonly store=inject(AccountSecurityStore);
   protected readonly language=inject(LanguageService);
+  private readonly session = inject(SessionService, { optional: true });
+  private readonly accountRepo = inject(ACCOUNT_REPOSITORY, { optional: true });
+  protected readonly exporting = signal(false);
+  protected isJobSeeker(): boolean { return typeof this.session?.current === 'function' && this.session.current()?.user?.role === 'ROLE_JOB_SEEKER'; }
   private readonly route=inject(ActivatedRoute);
   protected readonly mode=this.route.snapshot.data['mode'] as 'security'|'verify'|'forgot'|'reset';
   protected readonly token=new URLSearchParams(this.route.snapshot.fragment??'').get('token')??'';
@@ -96,5 +112,20 @@ export class AccountSecurityComponent implements OnInit {
     if(this.password!==this.confirm||!validNewPassword(this.password))return;
     const success=this.mode==='security'?await this.store.change(this.current,this.password):await this.store.reset(this.token,this.password);
     if(success){this.current='';this.password='';this.confirm='';}
+  }
+  protected async downloadData(): Promise<void> {
+    if (!this.accountRepo?.exportMyData || this.exporting()) return;
+    this.exporting.set(true);
+    try {
+      const blob = await firstValueFrom(this.accountRepo.exportMyData());
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'my-jobsdb-data.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      this.exporting.set(false);
+    }
   }
 }

@@ -116,6 +116,7 @@ export const API_ENDPOINTS: readonly ApiEndpointContract[] = [
   { method: 'DELETE', path: '/api/job-seeker/companies/{id}/follow', controller: 'CompanyController' },
   { method: 'GET', path: '/api/job-seeker/companies/{id}/follow', controller: 'CompanyController' },
   { method: 'PUT', path: '/api/job-seeker/companies/{id}/follow', controller: 'CompanyController' },
+  { method: 'GET', path: '/api/job-seeker/data-export', controller: 'CandidateDataExportController' },
   { method: 'GET', path: '/api/job-seeker/following', controller: 'CompanyController' },
   { method: 'GET', path: '/api/job-seeker/interviews', controller: 'InterviewController' },
   { method: 'GET', path: '/api/job-seeker/interviews/{interviewId}', controller: 'InterviewController' },

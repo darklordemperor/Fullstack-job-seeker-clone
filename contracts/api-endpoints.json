@@ -1,5 +1,5 @@
 {
-  "endpointCount": 160,
+  "endpointCount": 161,
   "endpoints": [
     {
       "method": "GET",
@@ -550,6 +550,11 @@
       "method": "PUT",
       "path": "/api/job-seeker/companies/{id}/follow",
       "controller": "CompanyController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/job-seeker/data-export",
+      "controller": "CandidateDataExportController"
     },
     {
       "method": "GET",

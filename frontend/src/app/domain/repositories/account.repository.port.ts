@@ -9,4 +9,5 @@ export interface AccountRepositoryPort {
   reset(token: string, password: string): Observable<void>;
   change(currentPassword: string, password: string): Observable<void>;
   revokeAllSessions?(): Observable<void>;
+  exportMyData?(): Observable<Blob>;
 }

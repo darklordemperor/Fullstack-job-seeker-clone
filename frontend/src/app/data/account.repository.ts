@@ -15,4 +15,5 @@ export class AccountRepository implements AccountRepositoryPort {
   reset(token: string, password: string) { return this.http.post<ApiResponse<void>>('/api/auth/password/reset', { token, password }).pipe(map(() => undefined)); }
   change(currentPassword: string, password: string) { return this.http.post<ApiResponse<void>>('/api/account/password', { currentPassword, password }).pipe(map(() => undefined)); }
   revokeAllSessions() { return this.http.post<ApiResponse<void>>('/api/account/sessions/revoke-all', {}).pipe(map(() => undefined)); }
+  exportMyData() { return this.http.get('/api/job-seeker/data-export', { responseType: 'blob' }); }
 }
