@@ -1,4 +1,6 @@
 import { Provider } from '@angular/core';
+import { OfferRepository } from '../../data/offer.repository';
+import { OFFER_REPOSITORY } from './repository.tokens';
 import { MessagingRepository } from '../../data/messaging.repository';
 import { MESSAGING_REPOSITORY } from './repository.tokens';
 import { RecommendationRepository } from '../../data/recommendation.repository';
@@ -32,6 +34,7 @@ import { ADMIN_REPOSITORY, AUTH_REPOSITORY, EMPLOYER_REPOSITORY, JOB_REPOSITORY,
 /** Composition root: bind application contracts to the live HTTP adapters. */
 export function provideRepositories(): Provider[] {
   return [
+    { provide: OFFER_REPOSITORY, useExisting: OfferRepository },
     { provide: MESSAGING_REPOSITORY, useExisting: MessagingRepository },
     { provide: RECOMMENDATION_REPOSITORY, useExisting: RecommendationRepository },
     { provide: CANDIDATE_DISCOVERY_REPOSITORY, useExisting: CandidateDiscoveryRepository },

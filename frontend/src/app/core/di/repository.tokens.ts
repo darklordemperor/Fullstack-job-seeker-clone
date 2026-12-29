@@ -1,4 +1,6 @@
 import { InjectionToken } from '@angular/core';
+import { OfferRepositoryPort } from '../../domain/repositories/offer.repository.port';
+export const OFFER_REPOSITORY = new InjectionToken<OfferRepositoryPort>('OfferRepository');
 import { MessagingRepositoryPort } from '../../domain/repositories/messaging.repository.port';
 export const MESSAGING_REPOSITORY = new InjectionToken<MessagingRepositoryPort>('MessagingRepository');
 import { RecommendationRepositoryPort } from '../../domain/repositories/recommendation.repository.port';

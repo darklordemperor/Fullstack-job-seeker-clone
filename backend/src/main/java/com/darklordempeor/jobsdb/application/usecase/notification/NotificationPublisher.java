@@ -72,4 +72,26 @@ public class NotificationPublisher {
             "Open the interview to review its latest details.",href));
         realtime.publishNotification(recipient, kind.name(), href);
     }
+    public void offerSent(UUID candidateId, UUID applicationId, UUID offerId, String jobTitle) {
+        String href = "/job-seeker/my-applications?applicationId=" + applicationId;
+        port.publish(new Draft(candidateId, "offer:" + offerId + ":sent", Kind.APPLICATION_STATUS,
+                "Job offer received", "You received a job offer for " + jobTitle + ".", href));
+        realtime.publishNotification(candidateId, Kind.APPLICATION_STATUS.name(), href);
+    }
+    public void offerWithdrawn(UUID candidateId, UUID applicationId, UUID offerId, String jobTitle) {
+        String href = "/job-seeker/my-applications?applicationId=" + applicationId;
+        port.publish(new Draft(candidateId, "offer:" + offerId + ":withdrawn", Kind.APPLICATION_STATUS,
+                "Job offer withdrawn", "The job offer for " + jobTitle + " was withdrawn.", href));
+        realtime.publishNotification(candidateId, Kind.APPLICATION_STATUS.name(), href);
+    }
+    public void offerResponded(UUID employerId, UUID jobId, UUID applicationId, UUID offerId, String jobTitle, boolean accepted) {
+        String href = "/employer/applicants/" + jobId + "?applicationId=" + applicationId;
+        String title = accepted ? "Job offer accepted" : "Job offer declined";
+        String body = accepted
+                ? "A candidate accepted your job offer for " + jobTitle + "."
+                : "A candidate declined your job offer for " + jobTitle + ".";
+        port.publish(new Draft(employerId, "offer:" + offerId + ":" + (accepted ? "accepted" : "declined"),
+                Kind.APPLICATION_STATUS, title, body, href));
+        realtime.publishNotification(employerId, Kind.APPLICATION_STATUS.name(), href);
+    }
 }
