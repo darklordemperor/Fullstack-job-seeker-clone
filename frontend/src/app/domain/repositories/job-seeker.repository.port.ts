@@ -1,5 +1,5 @@
 import type { Observable } from 'rxjs';
-import { JobApplication } from '../application.model';
+import { ApplicationStatus, JobApplication } from '../application.model';
 import { JobSeekerProfile } from '../job-seeker-profile.model';
 import { PagedResponse } from '../page.model';
 import { ApplicationDetail, SeekerSettings } from '../hiring.model';
@@ -13,6 +13,7 @@ export interface JobSeekerRepositoryPort {
   myApplications(): Observable<JobApplication[]>;
   applicationsPage(page?: number): Observable<PagedResponse<JobApplication>>;
   application(id: string): Observable<ApplicationDetail>;
+  withdraw(id: string, expectedStatus: ApplicationStatus): Observable<JobApplication>;
   settings(): Observable<SeekerSettings>;
   saveSettings(settings: SeekerSettings): Observable<SeekerSettings>;
   savedJobs(): Observable<string[]>;

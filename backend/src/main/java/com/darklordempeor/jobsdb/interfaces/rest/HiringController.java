@@ -66,7 +66,7 @@ public class HiringController {
     @Operation(summary="Job seeker's saved preferences", description="Defaults use the account email and false for both opt-in flags")
     public ApiResponse<Settings> settings(Principal principal) { return ApiResponse.success(workspace.settings(id(principal)), "Settings loaded"); }
     @PutMapping("/api/job-seeker/settings")
-    @Operation(summary="Save contact and discovery preferences", description="Contact email does not change login credentials. Recommendation preference is stored; automated recommendation delivery is not enabled.")
+    @Operation(summary="Save contact and discovery preferences", description="Contact email does not change login credentials. Discovery defaults off; when enabled employers may read only display name/profile-name fallback, location, summary and skill names. Disable commits immediate exclusion from subsequent discovery search/detail reads. Recommendations default off and independently enable the candidate's private in-app job recommendations from current profile criteria; no recommendation email is sent.")
     public ApiResponse<Settings> saveSettings(Principal principal, @Valid @RequestBody SettingsRequest request) {
         return ApiResponse.success(workspace.saveSettings(id(principal), new Settings(request.displayName(), request.contactEmail(), request.discoverable(), request.recommendations())), "Settings saved");
     }

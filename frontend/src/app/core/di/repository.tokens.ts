@@ -1,4 +1,14 @@
 import { InjectionToken } from '@angular/core';
+import { MessagingRepositoryPort } from '../../domain/repositories/messaging.repository.port';
+export const MESSAGING_REPOSITORY = new InjectionToken<MessagingRepositoryPort>('MessagingRepository');
+import { RecommendationRepositoryPort } from '../../domain/repositories/recommendation.repository.port';
+export const RECOMMENDATION_REPOSITORY = new InjectionToken<RecommendationRepositoryPort>('RecommendationRepository');
+import { CandidateDiscoveryRepositoryPort } from '../../domain/repositories/candidate-discovery.repository.port';
+export const CANDIDATE_DISCOVERY_REPOSITORY = new InjectionToken<CandidateDiscoveryRepositoryPort>('CandidateDiscoveryRepository');
+import { CompanyRepositoryPort } from '../../domain/repositories/company.repository.port';
+export const COMPANY_REPOSITORY = new InjectionToken<CompanyRepositoryPort>('CompanyRepository');
+import type { AccountRepositoryPort } from '../../domain/repositories/account.repository.port';
+export const ACCOUNT_REPOSITORY = new InjectionToken<AccountRepositoryPort>('AccountRepository');
 import { HiringAnalyticsRepositoryPort } from '../../domain/repositories/hiring-analytics.repository.port';
 export const HIRING_ANALYTICS_REPOSITORY = new InjectionToken<HiringAnalyticsRepositoryPort>('HiringAnalyticsRepository');
 import { ScorecardRepositoryPort } from '../../domain/repositories/scorecard.repository.port';

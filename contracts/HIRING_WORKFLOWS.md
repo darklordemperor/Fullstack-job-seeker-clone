@@ -39,6 +39,10 @@ Older valid-looking JWTs without the new purpose claim require a fresh sign-in. 
 
 ## Authentication
 
+Registration completion (2026-11-29): the required `displayName` is at most 160 characters and is trimmed into `job_seeker_profiles.full_name` or `employer_profiles.company_name` according to the registration route. User creation, profile creation and refresh-token storage join one transaction. Profile failures roll back registration. Existing accounts are not backfilled with invented names.
+
+The Angular login/registration flow retains a safe internal `returnUrl`. Public jobs, notifications and the authenticated role's own route group are permitted; external URLs, authentication routes and another role's group fall back to the normal landing page. Returning to a listing requires an explicit Apply action.
+
 Access tokens carry purpose=access, issuer, subject, email, role, expiry, and a unique ID. Refresh tokens carry purpose=refresh and are rejected as API bearer tokens. Only SHA-256 token hashes are stored.
 
 - `POST /api/auth/refresh-token`: body `{"refreshToken":"<your refresh token>"}`. The old token is atomically revoked and a new pair is issued in one transaction. Reuse/revocation/expiry/wrong token purpose returns 401.
@@ -49,6 +53,16 @@ Access tokens carry purpose=access, issuer, subject, email, role, expiry, and a 
 - Demo mode is explicitly false in both checked-in environments. Sample data is never a fallback for failed live requests. The optional sample mode is a limited UI preview, not a complete simulated backend.
 
 ## Hiring pipeline
+
+### Job editor and administrative closure
+
+`GET /api/employer/jobs/{id}` loads the full existing job response for an owner, including `DRAFT`, `ACTIVE` and `CLOSED`. Missing jobs return 404, foreign ownership/wrong roles 403 and anonymous requests 401. Editing uses the existing validated `PUT /api/jobs/{id}` contract and preserves status. Industry is not an accepted job field and is no longer shown in the form.
+
+Creating a draft and publishing remain separate operations. The UI retains the committed ID before publication; retries update/publish that same job, and pending writes cannot create another draft. Its edit URL supports reload after a publication failure. An ambiguous transport failure during creation is not a server-side idempotency guarantee.
+
+`GET /api/admin/jobs/page?page=0&size=8` requires `ROLE_ADMIN`. It returns the standard page envelope with `id`, `title`, `companyName`, `location`, `status` and `createdAt`; page/size follow the existing normalization rules. Rows are newest first with UUID tie-breaking. The query returns summaries only, without applicant identities.
+
+The `/admin/jobs` screen confirms closure before calling existing `PATCH /api/admin/jobs/{id}/close`. Missing IDs now return 404 instead of success. Closing keeps applications and removes the job from public discovery/new applications; repeated closure of an existing job succeeds. No schema migration or historical backfill is needed.
 
 Employer routes require ROLE_EMPLOYER and ownership of the job. A second employer receives 403 even with a valid token.
 
@@ -71,9 +85,11 @@ stateDiagram-v2
     SUBMITTED --> REJECTED
     REVIEWING --> HIRED
     REVIEWING --> REJECTED
+    SUBMITTED --> WITHDRAWN: candidate withdrawal
+    REVIEWING --> WITHDRAWN: candidate withdrawal
 ```
 
-HIRED and REJECTED are terminal. Every update requires a nonblank reason of at most 2,000 characters:
+HIRED, REJECTED and WITHDRAWN are terminal. Employer status updates require a nonblank reason of at most 2,000 characters; candidate withdrawal uses its separate [confirmation endpoint](APPLICATION_WITHDRAWAL.md):
 
 ```json
 {
@@ -92,7 +108,8 @@ An application captures the submitted typed profile JSON and account email in th
 ROLE_JOB_SEEKER:
 
 - `GET/PUT /api/job-seeker/settings`: displayName (required, max160), contactEmail (required valid email, max320), discoverable, recommendations. Contact email is a preference and does not change login email or the account email captured on applications. Both flags default false.
-- Profile discovery and recommendation delivery are future functionality; the UI explicitly labels these as stored preferences for when available.
+- Discovery and recommendations are independent explicit opt-ins. [Candidate discovery](CANDIDATE_DISCOVERY.md) permits employer reads of only a safe profile projection; [Job recommendations](JOB_RECOMMENDATIONS.md) privately matches current profile criteria to eligible open jobs with visible reasons. Disabling either takes effect on subsequent reads. Neither sends email.
+- [Application messaging](APPLICATION_MESSAGING.md) is scoped to each existing application and its actual candidate/job employer. Both role routes provide a private inbox, paged plain messages, same-ID retries and explicit own read watermarks. New sends require an active application and participants; terminal applications retain read-only history. Messages never enrich private hiring notes/scorecards or implicitly send email.
 - `GET /api/job-seeker/saved-jobs`: ordered UUID array.
 - `PUT /api/job-seeker/saved-jobs/{jobId}`: idempotently save an active job.
 - `DELETE /api/job-seeker/saved-jobs/{jobId}`: idempotently remove.

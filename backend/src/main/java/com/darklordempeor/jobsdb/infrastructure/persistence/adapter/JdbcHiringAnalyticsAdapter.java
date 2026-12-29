@@ -34,12 +34,13 @@ public class JdbcHiringAnalyticsAdapter implements HiringAnalyticsPort {
                 count(*) filter(where c.status='REVIEWING') as reviewing_now,
                 count(*) filter(where c.status='HIRED') as hired_now,
                 count(*) filter(where c.status='REJECTED') as rejected_now,
+                count(*) filter(where c.status='WITHDRAWN') as withdrawn_now,
                 count(*) filter(where c.status='HIRED' and m.hired_at is null) as missing_hire_time,
                 cast(avg(extract(epoch from (m.hired_at-c.applied_at))/86400.0) as double precision) as average_days,
                 percentile_cont(0.5) within group(order by extract(epoch from (m.hired_at-c.applied_at))/86400.0) as median_days
             from cohort c left join milestones m on m.application_id=c.id
             """,(rs,n)->new Totals(rs.getLong("applications"),rs.getLong("submission_history"),rs.getLong("reviewed"),rs.getLong("hired"),
-                rs.getLong("submitted_now"),rs.getLong("reviewing_now"),rs.getLong("hired_now"),rs.getLong("rejected_now"),
+                rs.getLong("submitted_now"),rs.getLong("reviewing_now"),rs.getLong("hired_now"),rs.getLong("rejected_now"),rs.getLong("withdrawn_now"),
                 rs.getLong("missing_hire_time"),rs.getObject("average_days",Double.class),rs.getObject("median_days",Double.class)),
             employer,jobId,jobId,Timestamp.from(from),Timestamp.from(to),Timestamp.from(asOf),Timestamp.from(asOf));
     }

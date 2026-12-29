@@ -105,7 +105,7 @@ class AdminUseCaseTest {
 	}
 
 	@Test
-	void closeJobChangesExistingJobStatusAndIgnoresMissingJob() {
+	void closeJobChangesExistingJobStatusAndRejectsMissingJob() {
 		Job job = job(JobStatus.ACTIVE);
 		when(jobs.findById(job.id())).thenReturn(Optional.of(job));
 		useCase.closeJob(job.id());
@@ -116,7 +116,7 @@ class AdminUseCaseTest {
 
 		UUID missingId = UUID.randomUUID();
 		when(jobs.findById(missingId)).thenReturn(Optional.empty());
-		useCase.closeJob(missingId);
+		assertThatThrownBy(() -> useCase.closeJob(missingId)).isInstanceOf(com.darklordempeor.jobsdb.domain.exception.ResourceNotFoundException.class);
 		verify(jobs).findById(missingId);
 	}
 
@@ -137,6 +137,8 @@ class AdminUseCaseTest {
         useCase.applications(-1, 999); useCase.applications(2, 0);
         verify(hiring).users(0, 50); verify(hiring).users(2, 1);
         verify(hiring).allApplications(0, 50); verify(hiring).allApplications(2, 1);
+        useCase.jobs(-1, 999); useCase.jobs(2, 0);
+        verify(hiring).jobs(0, 50); verify(hiring).jobs(2, 1);
     }
     @Test void moderationRecordsActorTargetAndReasonAndStopsOnAuditFailure() {
         UUID actor = UUID.randomUUID(); User target = user(false);

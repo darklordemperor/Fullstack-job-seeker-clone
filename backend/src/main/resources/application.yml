@@ -31,6 +31,23 @@ spring:
     multipart:
       max-file-size: 6MB
       max-request-size: 7MB
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1125}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": ${SMTP_AUTH:false}
+      "[mail.smtp.starttls.enable]": ${SMTP_STARTTLS:false}
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+
+account:
+  public-url: ${PUBLIC_APP_URL:http://localhost:4200}
+  mail-from: ${MAIL_FROM:notifications@jobsdb.local}
+  mail-enabled: ${EMAIL_DELIVERY_ENABLED:false}
+  mail-poll-ms: ${MAIL_POLL_MS:5000}
 
 server:
   port: ${BACKEND_PORT:8080}

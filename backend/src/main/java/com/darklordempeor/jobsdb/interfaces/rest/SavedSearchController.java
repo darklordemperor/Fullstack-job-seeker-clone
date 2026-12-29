@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/job-seeker/saved-searches")
-@Tag(name="Saved searches",description="ROLE_JOB_SEEKER only. Private saved criteria and in-app alerts; no email delivery.")
+@Tag(name="Saved searches",description="ROLE_JOB_SEEKER only. Private editable criteria; explicit in-app/email choices. Verified email required for SMTP alerts; daily/weekly email uses UTC boundaries.")
 @io.swagger.v3.oas.annotations.security.SecurityRequirement(name="bearer-jwt")
 @io.swagger.v3.oas.annotations.responses.ApiResponses({
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode="200",description="ApiResponse containing the result"),
@@ -30,15 +30,20 @@ public class SavedSearchController {
     private final JobResponseAssembler jobs;
     public SavedSearchController(SavedSearchUseCase searches,ApiCommandMapper commands,JobResponseAssembler jobs) { this.searches=searches; this.commands=commands; this.jobs=jobs; }
     public record EnabledRequest(@NotNull Boolean enabled) {}
+    public record UpdateRequest(@NotNull @Valid SavedSearchRequest search,@NotNull @jakarta.validation.constraints.Positive Integer expectedVersion) {}
     @GetMapping @Operation(summary="List my saved searches",description="At most 20 items, newest first; no user identifiers returned.")
     public ApiResponse<List<SavedSearch>> list(Principal p) { return ApiResponse.success(searches.list(id(p)),"Saved searches loaded"); }
-    @PostMapping @Operation(summary="Save search and enable alerts",description="At least one keyword/location/salary filter. Salary minimum must not exceed maximum. Blank text is normalized; criteria duplicates are case-insensitive. Alerts only for future first publications; overlapping searches yield one alert per job.")
+    @PostMapping @Operation(summary="Save search and alert choices",description="At least one keyword/location/salary/currency/employmentType/workMode filter. Salary bounds/sorting require currency. inAppEnabled/emailEnabled select channels; emailFrequency is IMMEDIATE, DAILY or WEEKLY. Verified account email required for email opt-in. Omitted legacy channels retain in-app on/email off. Criteria duplicates ignore name, sort and channel choices. Alerts only cover future first publications.")
     public ApiResponse<SavedSearch> create(Principal p,@Valid @RequestBody SavedSearchRequest request) { return ApiResponse.success(searches.create(id(p),commands.toCommand(request)),"Search saved"); }
-    @PatchMapping("/{searchId}") @Operation(summary="Pause or resume alerts",description="Body: {enabled:boolean}. Idempotent. Resuming does not backfill jobs published while paused.")
+    @PutMapping("/{searchId}") @Operation(summary="Edit my saved search and alert choices",description="Body: {search:{name,query,location,salaryMin,salaryMax,currency,employmentType,workMode,sort,inAppEnabled,emailEnabled,emailFrequency},expectedVersion}. Requires current positive version; stale or duplicate criteria return 409. Preserves paused state. Email opt-in requires verified account email. Changed preferences invalidate unsent old matches; no historical backfill.")
+    public ApiResponse<SavedSearch> update(Principal p,@PathVariable UUID searchId,@Valid @RequestBody UpdateRequest request) {
+        return ApiResponse.success(searches.update(id(p),searchId,commands.toCommand(request.search()),request.expectedVersion()),"Search updated");
+    }
+    @PatchMapping("/{searchId}") @Operation(summary="Pause or resume alerts",description="Body: {enabled:boolean}. Idempotent; an actual change increments version and invalidates unsent email matches. Preserves chosen channels/frequency. Resuming never backfills old jobs.")
     public ApiResponse<SavedSearch> enabled(Principal p,@PathVariable UUID searchId,@Valid @RequestBody EnabledRequest request) { return ApiResponse.success(searches.setEnabled(id(p),searchId,request.enabled()),"Search updated"); }
     @DeleteMapping("/{searchId}") @Operation(summary="Delete my saved search",description="Stops future matching; existing inbox notifications are retained.")
     public ApiResponse<Void> delete(Principal p,@PathVariable UUID searchId) { searches.delete(id(p),searchId); return ApiResponse.success(null,"Search deleted"); }
-    @GetMapping("/{searchId}/jobs") @Operation(summary="Browse current matches",description="Active jobs only, including for paused searches. Literal case-insensitive keyword/location; inclusive salary overlap in the chosen currency. Undisclosed required salary bounds do not match. Eight results per page, zero-based page clamped to 0; newest first with UUID tie-breaker. Existing public JobResponse and pagination shape.")
+    @GetMapping("/{searchId}/jobs") @Operation(summary="Browse current matches",description="Active jobs only, including paused searches. Shares public-search literal keyword/location, inclusive salary/currency and exact employment/work-mode predicates. Stored sort with stable UUID tie-breaker; salary sorting uses minimum, undisclosed minima last. Eight results per page, zero-based page clamped to 0. Public JobResponse and pagination shape.")
     public ApiResponse<PagedResponse<JobResponse>> matches(Principal p,@PathVariable UUID searchId,@RequestParam(defaultValue="0") int page) {
         var result=searches.matches(id(p),searchId,page);
         return ApiResponse.success(new PagedResponse<>(jobs.toResponses(result.content()),result.totalElements(),result.totalPages(),result.page()),"Matching jobs loaded");

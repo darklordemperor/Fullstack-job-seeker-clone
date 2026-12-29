@@ -48,6 +48,16 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${DB_PASS}
       JWT_SECRET: ${JWT_SECRET}
       UPLOAD_DIR: /app/uploads
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:4200}
+      EMAIL_DELIVERY_ENABLED: ${EMAIL_DELIVERY_ENABLED:-false}
+      MAIL_FROM: ${MAIL_FROM:-notifications@jobsdb.local}
+      MAIL_POLL_MS: ${MAIL_POLL_MS:-5000}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     volumes:
@@ -55,6 +65,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  mailpit:
+    image: axllent/mailpit:v1.29
+    profiles: [mail]
+    ports:
+      - "127.0.0.1:1125:1025"
+      - "127.0.0.1:8125:8025"
 
   frontend:
     build:

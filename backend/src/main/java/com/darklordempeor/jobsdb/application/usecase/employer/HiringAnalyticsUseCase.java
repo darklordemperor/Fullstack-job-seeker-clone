@@ -35,7 +35,7 @@ public class HiringAnalyticsUseCase {
                 new Stage("REVIEWING",result.reviewed(),percent(result.reviewed(),result.applications())),
                 new Stage("HIRED",result.hired(),percent(result.hired(),result.applications()))),
             List.of(new StatusCount("SUBMITTED",result.submittedNow()),new StatusCount("REVIEWING",result.reviewingNow()),
-                new StatusCount("HIRED",result.hiredNow()),new StatusCount("REJECTED",result.rejectedNow())),
+                new StatusCount("HIRED",result.hiredNow()),new StatusCount("REJECTED",result.rejectedNow()),new StatusCount("WITHDRAWN",result.withdrawnNow())),
             new TimeToHire(result.hired(),round(result.averageDays()),round(result.medianDays()),result.hiresWithoutTimestamp()));
     }
     private Double percent(long value,long total) { return total==0 ? null : round(100.0*value/total); }

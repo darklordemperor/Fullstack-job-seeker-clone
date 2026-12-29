@@ -10,13 +10,14 @@ import static org.assertj.core.api.Assertions.*;
 
 class SavedSearchUseCaseTest {
     final SavedSearchPort port=mock(SavedSearchPort.class);
-    final SavedSearchUseCase useCase=new SavedSearchUseCase(port,new JobEnrichment(ids->Map.of()));
+    final com.darklordempeor.jobsdb.application.port.AccountSecurityPort accounts=mock(com.darklordempeor.jobsdb.application.port.AccountSecurityPort.class);
+    final SavedSearchUseCase useCase=new SavedSearchUseCase(port,new JobEnrichment(ids->Map.of()),accounts);
     final UUID user=UUID.randomUUID(),id=UUID.randomUUID();
     @Test void normalizesCriteriaAndDelegatesScopedOperations() {
         useCase.create(user,new SavedSearchCommand(" Java "," JAVA ",null,100,200,"thb"));
         verify(port).create(user,new SavedSearchCommand("Java","JAVA","",100,200,"THB"));
         useCase.create(user,new SavedSearchCommand("Location",null,"Bangkok",null,null,"USD"));
-        verify(port).create(user,new SavedSearchCommand("Location","","Bangkok",null,null,""));
+        verify(port).create(user,new SavedSearchCommand("Location","","Bangkok",null,null,"USD"));
         useCase.create(user,new SavedSearchCommand("Min","","",0,null,"THB"));
         useCase.create(user,new SavedSearchCommand("Max","","",null,0,"THB"));
         useCase.list(user); useCase.setEnabled(user,id,false); useCase.delete(user,id);
@@ -37,5 +38,14 @@ class SavedSearchUseCaseTest {
             new SavedSearchCommand("Name","","",null,null,null));
         for (var command:invalid) assertThatThrownBy(()->useCase.create(user,command)).isInstanceOf(DomainException.class);
         verifyNoInteractions(port);
+    }
+    @Test void editingChecksVersionAndRequiresVerifiedEmailOnlyForTheEmailChannel() {
+        var command=new SavedSearchCommand("Remote","Java","",null,null,"",null,null,null,false,true,com.darklordempeor.jobsdb.domain.model.EmailFrequency.DAILY);
+        when(accounts.status(user)).thenReturn(new AccountModels.Status("person@example.com",false,null));
+        assertThatThrownBy(()->useCase.create(user,command)).isInstanceOf(DomainException.class).hasMessageContaining("Verify");
+        assertThatThrownBy(()->useCase.update(user,id,command,0)).isInstanceOf(DomainException.class);
+        when(accounts.status(user)).thenReturn(new AccountModels.Status("person@example.com",true,null));
+        useCase.update(user,id,command,1);verify(port).update(user,id,command,1);
+        useCase.create(user,command);verify(port).create(user,command);
     }
 }

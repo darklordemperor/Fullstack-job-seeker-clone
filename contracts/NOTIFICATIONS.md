@@ -7,6 +7,8 @@ The authenticated `/notifications` page provides a paginated inbox, unread filte
 | Event | Recipient |
 | --- | --- |
 | Matching job first published (V9) | Candidate with an enabled matching saved search |
+| Followed company first publishes a job (V16) | Explicitly opted-in candidate follower; shared key suppresses duplicates with saved-search matches |
+| Application message sent (V18) | Opposite application participant, with generic text and a private conversation link |
 | Application submitted | Job owner |
 | Application status changed | Candidate |
 | Interview proposed or rescheduled | Candidate |
@@ -15,6 +17,8 @@ The authenticated `/notifications` page provides a paginated inbox, unread filte
 | Interview completed or marked no-show | Candidate |
 
 Publishing joins the workflow's database transaction. If insertion fails, the application/status/interview change rolls back too. A unique recipient/event key suppresses duplicate delivery. Application keys identify submission or the resulting status; interview keys include the optimistic version. Existing workflow rules reject duplicate submissions and stale interview updates.
+
+Message notifications use `APPLICATION_MESSAGE`, key `message:<message UUID>` and `/job-seeker/messages?applicationId=...` or `/employer/messages?applicationId=...`. No message body or sender identity is copied into the alert. Same-ID send retries create no additional alert, and a failed alert insertion rolls back the message. Reading messages and marking notification inbox items read remain separate explicit actions; see [Application messaging](APPLICATION_MESSAGING.md).
 
 Messages exclude internal hiring notes, actor IDs, email addresses and meeting locations. Links retrieve current details through existing ownership checks. Interview detail endpoints include closed rounds, so a historical alert can still open its interview. An application link opens the exact application even when it is outside the current list page.
 

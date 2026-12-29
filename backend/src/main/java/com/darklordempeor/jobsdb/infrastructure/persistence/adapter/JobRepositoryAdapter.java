@@ -9,15 +9,16 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class JobRepositoryAdapter implements JobRepository {
 	private final JpaJobRepository jobs;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-	public JobRepositoryAdapter(JpaJobRepository jobs) {
+	public JobRepositoryAdapter(JpaJobRepository jobs,org.springframework.jdbc.core.JdbcTemplate jdbc) {
 		this.jobs = jobs;
+        this.jdbc = jdbc;
 	}
 
 	@Override
@@ -32,13 +33,21 @@ public class JobRepositoryAdapter implements JobRepository {
 
 	@Override
 	public List<Job> findAllPublic(int page, int size, String query, String location) {
-		return jobs.findPublicJobs(query, location, PageRequest.of(page, size)).stream().map(this::toDomain).toList();
+		return search(new com.darklordempeor.jobsdb.domain.model.JobCriteria(query,location,null,null,"",null,null,null),page,size);
 	}
 
 	@Override
 	public long countPublic(String query, String location) {
-		return jobs.countPublicJobs(query, location);
+		return countMatching(new com.darklordempeor.jobsdb.domain.model.JobCriteria(query,location,null,null,"",null,null,null));
 	}
+    public List<Job> search(com.darklordempeor.jobsdb.domain.model.JobCriteria criteria,int page,int size) {
+        var args=new java.util.ArrayList<Object>(java.util.Arrays.asList(JobSearchSql.values(criteria))); args.add(size);args.add((long)page*size);
+        return jdbc.query("select j.* from jobs j "+JobSearchSql.CRITERIA+" where j.status='ACTIVE' and "+JobSearchSql.MATCH+
+            " order by "+JobSearchSql.order(criteria.sort())+" limit ? offset ?",JobSearchSql::row,args.toArray());
+    }
+    public long countMatching(com.darklordempeor.jobsdb.domain.model.JobCriteria criteria) {
+        return jdbc.queryForObject("select count(*) from jobs j "+JobSearchSql.CRITERIA+" where j.status='ACTIVE' and "+JobSearchSql.MATCH,Long.class,JobSearchSql.values(criteria));
+    }
 
 	@Override
 	public List<Job> findByEmployerId(UUID employerId) {
@@ -62,7 +71,7 @@ public class JobRepositoryAdapter implements JobRepository {
 
 	private Job toDomain(JobEntity entity) {
 		return new Job(entity.getId(), entity.getEmployerId(), entity.getTitle(), entity.getDescription(), entity.getLocation(),
-				entity.getSalaryMin(), entity.getSalaryMax(), entity.getSalaryCurrency(), entity.getStatus(), entity.getCreatedAt());
+				entity.getSalaryMin(), entity.getSalaryMax(), entity.getSalaryCurrency(), entity.getStatus(), entity.getCreatedAt(),entity.getEmploymentType(),entity.getWorkMode());
 	}
 
 	private JobEntity toEntity(Job job) {
@@ -75,6 +84,7 @@ public class JobRepositoryAdapter implements JobRepository {
 		entity.setSalaryMin(job.salaryMin());
 		entity.setSalaryMax(job.salaryMax());
 		entity.setSalaryCurrency(job.salaryCurrency());
+        entity.setEmploymentType(job.employmentType()); entity.setWorkMode(job.workMode());
 		entity.setStatus(job.status());
 		entity.setCreatedAt(job.createdAt());
 		return entity;

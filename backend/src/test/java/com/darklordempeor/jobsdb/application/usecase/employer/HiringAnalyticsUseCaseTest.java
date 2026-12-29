@@ -16,7 +16,7 @@ class HiringAnalyticsUseCaseTest {
     final JobRepository jobs=mock(JobRepository.class);
     final HiringAnalyticsUseCase useCase=new HiringAnalyticsUseCase(port,jobs);
     final UUID owner=UUID.randomUUID(),jobId=UUID.randomUUID();
-    final Totals empty=new Totals(0,0,0,0,0,0,0,0,0,null,null);
+    final Totals empty=new Totals(0,0,0,0,0,0,0,0,0,0,null,null);
     final LocalDate end=LocalDate.of(2024,1,31);
     void setup(Totals totals) { when(port.summarize(eq(owner),any(),any(),any(),any())).thenReturn(totals); }
     Job job(UUID employer) { return new Job(jobId,employer,"Title","Description","Bangkok",null,null,"THB",JobStatus.ACTIVE,Instant.now()); }
@@ -28,11 +28,11 @@ class HiringAnalyticsUseCaseTest {
         assertThat(useCase.report(owner,null,end,null).from()).isEqualTo(end.minusDays(29));
     }
     @Test void percentagesRoundingAndOwnershipAreExplicit() {
-        setup(new Totals(3,2,2,1,1,1,1,0,0,1.235,1.235)); when(jobs.findById(jobId)).thenReturn(Optional.of(job(owner)));
+        setup(new Totals(3,2,2,1,1,1,1,0,0,0,1.235,1.235)); when(jobs.findById(jobId)).thenReturn(Optional.of(job(owner)));
         var report=useCase.report(owner,end.minusDays(365),end,jobId);
         assertThat(report.applicationsWithoutSubmissionHistory()).isEqualTo(1); assertThat(report.funnel().get(1).conversionPercent()).isEqualTo(66.67);
         assertThat(report.funnel().get(2).conversionPercent()).isEqualTo(33.33); assertThat(report.timeToHire().averageDays()).isEqualTo(1.24);
-        assertThat(report.currentStatuses()).extracting(s->s.applications()).containsExactly(1L,1L,1L,0L);
+        assertThat(report.currentStatuses()).extracting(s->s.applications()).containsExactly(1L,1L,1L,0L,0L);
         when(jobs.findById(jobId)).thenReturn(Optional.of(job(UUID.randomUUID())));
         assertThatThrownBy(()->useCase.report(owner,end,end,jobId)).isInstanceOf(ForbiddenException.class);
         when(jobs.findById(jobId)).thenReturn(Optional.empty());

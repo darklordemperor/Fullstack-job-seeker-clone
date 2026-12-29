@@ -8,6 +8,7 @@ import { Job } from '../../../domain/job.model';
 
 export const SavedSearchesStore=signalStore(
   withState({items:[] as SavedSearch[],loading:false,error:'',busy:'',actionError:'',notice:'',
+    editing:null as SavedSearch|null,
     selected:null as SavedSearch|null,jobs:[] as Job[],resultsLoading:false,resultsError:'',page:0,totalPages:1,total:0}),
   withMethods((store,repo=inject(SAVED_SEARCH_REPOSITORY))=>{
     let version=0,resultVersion=0,destroyed=false;
@@ -28,9 +29,24 @@ export const SavedSearchesStore=signalStore(
     }
     return {
       load,
+      startEdit(item:SavedSearch):boolean {
+        if(store.busy()||store.loading())return false;
+        patchState(store,{editing:item,actionError:'',notice:''});return true;
+      },
+      cancelEdit():void {if(!store.busy())patchState(store,{editing:null,actionError:''});},
       async create(input:SavedSearchInput):Promise<boolean> {
         const error=savedSearchError(input); if(error){patchState(store,{actionError:error}); return false;}
-        return change('create',async()=>{const item=await firstValueFrom(repo.create(input)); if(!destroyed) patchState(store,{items:[item,...store.items()],notice:'Search saved. Alerts are on for newly published matching jobs.'});});
+        return change('create',async()=>{const item=await firstValueFrom(repo.create(input)); if(!destroyed) patchState(store,{items:[item,...store.items()],notice:(input.inAppEnabled??true)||input.emailEnabled?'Search saved. Your selected channels cover future matching publications.':'Search saved. No alert channels are selected.'});});
+      },
+      async update(input:SavedSearchInput):Promise<boolean> {
+        const current=store.editing();if(!current)return false;
+        const error=savedSearchError(input);if(error){patchState(store,{actionError:error});return false;}
+        return change('edit:'+current.id,async()=>{
+          const updated=await firstValueFrom(repo.update(current.id,input,current.version));
+          if(destroyed)return;
+          patchState(store,{items:store.items().map(item=>item.id===updated.id?updated:item),editing:null,notice:'Search updated. Unsent old matches were cancelled; no historical jobs will be sent.'});
+          if(store.selected()?.id===updated.id){++resultVersion;patchState(store,{selected:null,jobs:[],resultsLoading:false,resultsError:'',total:0,page:0,totalPages:1});}
+        });
       },
       async toggle(item:SavedSearch):Promise<void> {await change(item.id,async()=>{
         const updated=await firstValueFrom(repo.setEnabled(item.id,!item.enabled));
@@ -39,6 +55,7 @@ export const SavedSearchesStore=signalStore(
       async remove(item:SavedSearch):Promise<void> {await change(item.id,async()=>{
         await firstValueFrom(repo.remove(item.id));
         if(!destroyed){patchState(store,{items:store.items().filter(row=>row.id!==item.id),notice:'Saved search deleted.'});
+          if(store.editing()?.id===item.id)patchState(store,{editing:null});
           if(store.selected()?.id===item.id){++resultVersion;patchState(store,{selected:null,jobs:[],resultsLoading:false});}}
       });},
       async matches(item:SavedSearch,page=0):Promise<void> {

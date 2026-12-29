@@ -1,34 +1,55 @@
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { EMPLOYER_REPOSITORY } from '../../../core/di/repository.tokens';
 import { Job, JobStatus } from '../../../domain/job.model';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
+import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 
 @Component({
   selector: 'app-manage-jobs',
   standalone: true,
-  imports: [RouterLink],
+  imports: [TranslatePipe,LocaleNumberPipe,RouterLink,SkeletonComponent],
   template: `
     <main class="shell py-8">
-      <h1 class="text-2xl font-bold">Manage jobs</h1>
-      @if (loading()) { <p class="mt-6" role="status">Loading jobs…</p> }
-      @if (error()) { <p class="mt-6 text-red-700" role="alert">Unable to load jobs. <button class="underline" (click)="loadJobs()">Retry</button></p> }
-      @if (!loading() && !error() && jobs().length === 0) { <p class="mt-6">No jobs yet. <a routerLink="/employer/post-job" class="underline">Post your first job</a></p> }
+      <h1 class="text-2xl font-bold">{{ ('Manage jobs' | t) }}</h1>
+      @if (loading()) {
+        <p class="sr-only" role="status">{{ ('Loading jobs…' | t) }}</p>
+        <div aria-hidden="true" class="mt-6 grid gap-4">
+          @for (row of [1, 2, 3, 4]; track row) {
+            <div class="card-surface flex flex-wrap items-center justify-between gap-4 p-5">
+              <div class="flex-1 space-y-2">
+                <app-skeleton [height]="20" width="52%" />
+                <app-skeleton [height]="16" width="32%" />
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <app-skeleton [height]="38" width="84px" />
+                <app-skeleton [height]="38" width="84px" />
+                <app-skeleton [height]="38" width="96px" />
+              </div>
+            </div>
+          }
+        </div>
+      }
+      @if (error()) { <p class="mt-6 text-red-700" role="alert">{{ ('Unable to load jobs.' | t) }} <button class="underline" (click)="loadJobs()">{{ ('Retry' | t) }}</button></p> }
+      @if (!loading() && !error() && jobs().length === 0) { <p class="mt-6">{{ ('No jobs yet.' | t) }} <a routerLink="/employer/post-job" class="underline">{{ ('Post your first job' | t) }}</a></p> }
       <div class="mt-6 grid gap-4">
         @for (job of jobs(); track job.id) {
           <article class="card-surface flex items-center justify-between p-5">
             <div>
               <h2 class="font-bold">{{ job.title }}</h2>
-              <p class="mt-1 text-sm text-slate-600">{{ job.applicants }} applicants · {{ job.status }}</p>
+              <p class="mt-1 text-sm text-slate-600">{{ (job.applicants | localNumber) }} {{ ('applicants ·' | t) }} {{ (job.status | t) }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
+              <a [routerLink]="['/employer/jobs', job.id, 'edit']" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold">{{ ('Edit job' | t) }}</a>
               @if (job.status !== 'ACTIVE') {
-                <button type="button" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold" (click)="setStatus(job, 'ACTIVE')">Publish</button>
+                <button type="button" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold" (click)="setStatus(job, 'ACTIVE')">{{ ('Publish' | t) }}</button>
               } @else {
-                <button type="button" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold" (click)="setStatus(job, 'CLOSED')">Close</button>
+                <button type="button" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold" (click)="setStatus(job, 'CLOSED')">{{ ('Close' | t) }}</button>
               }
-              <a [routerLink]="['/employer/applicants', job.id]" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold">Applicants</a>
+              <a [routerLink]="['/employer/applicants', job.id]" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold">{{ ('Applicants' | t) }}</a>
             </div>
           </article>
         }

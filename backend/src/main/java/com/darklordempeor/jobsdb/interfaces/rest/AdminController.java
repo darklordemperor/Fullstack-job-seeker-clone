@@ -44,6 +44,14 @@ public class AdminController {
 		return ApiResponse.success(commands.toResponse(admin.stats()), "Admin stats loaded");
 	}
 
+    @GetMapping("/jobs/page")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Page through all jobs for administrative moderation")
+    public ApiResponse<com.darklordempeor.jobsdb.application.model.HiringModels.Page<com.darklordempeor.jobsdb.application.model.HiringModels.AdminJob>> jobsPage(
+        @org.springframework.web.bind.annotation.RequestParam(defaultValue = "0") int page,
+        @org.springframework.web.bind.annotation.RequestParam(defaultValue = "8") int size) {
+        return ApiResponse.success(admin.jobs(page, size), "Jobs loaded");
+    }
+
 	@GetMapping("/users")
 	public ApiResponse<List<UserResponse>> users() {
 		return ApiResponse.success(admin.allUsers().stream().map(userMapper::toResponse).toList(), "Users loaded");

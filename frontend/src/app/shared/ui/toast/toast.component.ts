@@ -1,7 +1,9 @@
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { SystemMessagePipe } from '../../../core/i18n/system-message.pipe';
 import { Component, inject } from '@angular/core';
 import { ToastService } from './toast.service';
 
-@Component({
+@Component({imports:[TranslatePipe,SystemMessagePipe],
   selector: 'app-toast',
   standalone: true,
   template: `
@@ -21,9 +23,10 @@ import { ToastService } from './toast.service';
             [class.text-red-700]="toast.tone === 'error'"
             [class.text-blue-700]="toast.tone === 'info'"
           >
-            {{ toast.tone === 'success' ? 'Success' : toast.tone === 'error' ? 'Error' : 'Info' }}
+
+            {{ toast.tone === 'success' ? (('Success' | t)) : toast.tone === 'error' ? (('Error' | t)) : (('Info' | t)) }}
           </span>
-          <span class="mt-1 block text-slate-600">{{ toast.message }}</span>
+          <span class="mt-1 block text-slate-600">{{ toast.tone === 'error' ? (toast.message | systemMessage) : (toast.message | t) }}</span>
         </button>
       }
     </div>

@@ -1,12 +1,10 @@
 import { SavedSearchInput } from './saved-search.model';
+import { jobSearchError } from './job-search.rules';
 
 export function savedSearchError(value: SavedSearchInput): string | null {
   if (!value.name.trim() || value.name.length > 80) return 'Enter a search name up to 80 characters.';
-  if (value.query.length > 150 || value.location.length > 100) return 'Keep keywords within 150 characters and location within 100.';
-  if ([value.salaryMin, value.salaryMax].some(amount => amount !== null && (!Number.isInteger(amount) || amount < 0 || amount > 2147483647))) return 'Salary must be a whole number from 0 to 2147483647.';
-  if (value.salaryMin !== null && value.salaryMax !== null && value.salaryMin > value.salaryMax) return 'Minimum salary cannot exceed maximum salary.';
-  if (value.salaryMin !== null || value.salaryMax !== null) {
-    if (!/^[a-zA-Z]{3}$/.test(value.currency.trim())) return 'Enter a three-letter salary currency, such as THB.';
-  } else if (!value.query.trim() && !value.location.trim()) return 'Choose a keyword, location or salary filter.';
+  const error=jobSearchError({...value,q:value.query});
+  if(error)return error;
+  if(!value.query.trim()&&!value.location.trim()&&value.salaryMin===null&&value.salaryMax===null&&!value.currency.trim()&&!value.employmentType&&!value.workMode)return 'Choose a keyword, location, salary, currency, employment type or work mode filter.';
   return null;
 }

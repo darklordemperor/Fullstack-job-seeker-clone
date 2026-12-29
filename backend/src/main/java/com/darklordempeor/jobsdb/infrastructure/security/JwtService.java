@@ -24,10 +24,12 @@ public class JwtService implements JwtPort {
 	private final JwtProperties properties;
 	private final SecretKey key;
 	private final JpaRefreshTokenRepository refreshTokens;
+    private final com.darklordempeor.jobsdb.application.port.AccountSecurityPort accounts;
 
-	public JwtService(JwtProperties properties, JpaRefreshTokenRepository refreshTokens) {
+	public JwtService(JwtProperties properties, JpaRefreshTokenRepository refreshTokens, com.darklordempeor.jobsdb.application.port.AccountSecurityPort accounts) {
 		this.properties = properties;
 		this.refreshTokens = refreshTokens;
+        this.accounts = accounts;
 		this.key = Keys.hmacShaKeyFor(properties.secret().getBytes(StandardCharsets.UTF_8));
 	}
 
@@ -55,8 +57,10 @@ public class JwtService implements JwtPort {
 
     private Claims parseToken(String token, String purpose) {
         try {
-            return Jwts.parser().verifyWith(key).requireIssuer(properties.issuer())
+            Claims claims = Jwts.parser().verifyWith(key).requireIssuer(properties.issuer())
                     .require("purpose", purpose).build().parseSignedClaims(token).getPayload();
+            requireCurrentSession(claims);
+            return claims;
         } catch (RuntimeException ex) {
             throw new UnauthorizedException("Invalid or expired token");
         }
@@ -66,6 +70,8 @@ public class JwtService implements JwtPort {
     @Transactional
     public UUID consumeRefreshToken(String token) {
         Claims claims = parseToken(token, "refresh");
+        accounts.lockUser(UUID.fromString(claims.getSubject()));
+        requireCurrentSession(claims);
         if (refreshTokens.revoke(hash(token), Instant.now()) != 1) {
             throw new UnauthorizedException("Refresh token has expired or was already used");
         }
@@ -87,11 +93,18 @@ public class JwtService implements JwtPort {
         }
     }
 
+    private void requireCurrentSession(Claims claims) {
+        Number value=claims.get("sv",Number.class);
+        long version=value==null?0:value.longValue();
+        if (version!=accounts.sessionVersion(UUID.fromString(claims.getSubject()))) throw new UnauthorizedException("Session is no longer valid");
+    }
+
 	private String token(User user, long seconds, String purpose) {
 		Instant now = Instant.now();
 		return Jwts.builder()
 				.id(UUID.randomUUID().toString())
 				.claim("purpose", purpose)
+                .claim("sv", accounts.sessionVersion(user.id()))
 				.issuer(properties.issuer())
 				.subject(user.id().toString())
 				.claim("email", user.email())

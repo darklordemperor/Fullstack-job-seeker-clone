@@ -1,6 +1,9 @@
 import { Routes } from '@angular/router';
 
 export const jobSeekerRoutes: Routes = [
+  {path:'messages',loadComponent:()=>import('../messages/messages.component').then(m=>m.MessagesComponent)},
+  {path:'recommendations',loadComponent:()=>import('./recommendations/recommendations.component').then(m=>m.RecommendationsComponent)},
+  {path:'following',loadComponent:()=>import('../companies/following.component').then(m=>m.FollowingComponent)},
   { path: 'resumes', loadComponent: () => import('./resumes/resumes.component').then(m => m.ResumesComponent) },
   { path: 'saved-searches', loadComponent: () => import('./saved-searches/saved-searches.component').then(m=>m.SavedSearchesComponent) },
   { path: 'interviews', loadComponent: () => import('../interviews/interviews.component').then(m => m.InterviewsComponent) },

@@ -13,6 +13,30 @@ describe('Live API repositories', () => {
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
+  it('sends every advanced search filter including zero salary bounds',()=>{
+    TestBed.inject(JobRepository).fetch({q:'Java%_',location:'Bangkok',salaryMin:0,salaryMax:100,currency:'THB',employmentType:'FULL_TIME',workMode:'REMOTE',sort:'SALARY_HIGH'}).subscribe();
+    const request=http.expectOne(value=>value.url==='/api/jobs');
+    for(const [key,value] of Object.entries({q:'Java%_',location:'Bangkok',salaryMin:'0',salaryMax:'100',currency:'THB',employmentType:'FULL_TIME',workMode:'REMOTE',sort:'SALARY_HIGH'}))expect(request.request.params.get(key)).toBe(value);
+    request.flush({data:{content:[],page:0,totalElements:0,totalPages:1}});
+  });
+  it('maps job arrangements explicitly without sending ownership or status fields',()=>{
+    TestBed.inject(EmployerRepository).createJob({id:'never-send',employerId:'never-send',status:'ACTIVE',title:'Remote role',description:'Build',salaryMin:null,salaryMax:100,salaryCurrency:'THB',employmentType:'CONTRACT',workMode:'REMOTE'}).subscribe();
+    const request=http.expectOne('/api/jobs');expect(request.request.body).toEqual({title:'Remote role',description:'Build',salaryMin:null,salaryMax:100,salaryCurrency:'THB',employmentType:'CONTRACT',workMode:'REMOTE'});request.flush({data:{id:'job'}});
+  });
+  it('loads owned non-public jobs and sends edits to the existing update endpoint', () => {
+    TestBed.inject(EmployerRepository).job('draft').subscribe();
+    http.expectOne('/api/employer/jobs/draft').flush({ data: { id: 'draft', status: 'DRAFT' } });
+    TestBed.inject(EmployerRepository).updateJob('draft', { title: 'Edited' }).subscribe();
+    const request = http.expectOne('/api/jobs/draft');
+    expect(request.request.method).toBe('PUT'); expect(request.request.body).toEqual({ title: 'Edited' }); request.flush({ data: { id: 'draft' } });
+  });
+  it('pages administrative jobs and uses the protected close endpoint', () => {
+    TestBed.inject(AdminRepository).jobsPage(2).subscribe();
+    const page = http.expectOne(req => req.url === '/api/admin/jobs/page');
+    expect(page.request.params.get('page')).toBe('2'); expect(page.request.params.get('size')).toBe('8'); page.flush({ data: { content: [], page: 2 } });
+    TestBed.inject(AdminRepository).closeJob('job').subscribe();
+    const close = http.expectOne('/api/admin/jobs/job/close'); expect(close.request.method).toBe('PATCH'); close.flush({ data: null });
+  });
   it('loads paginated saved summaries with the requested page and preserves closed jobs', () => {
     const next = vi.fn(); TestBed.inject(JobSeekerRepository).savedJobsPage(2).subscribe(next);
     const request = http.expectOne(req => req.url === '/api/job-seeker/saved-jobs/page');

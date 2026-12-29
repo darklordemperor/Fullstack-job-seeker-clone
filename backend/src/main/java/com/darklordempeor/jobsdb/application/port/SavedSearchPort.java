@@ -7,8 +7,9 @@ import java.util.UUID;
 public interface SavedSearchPort {
     List<SavedSearch> list(UUID user);
     SavedSearch create(UUID user, SavedSearchCommand command);
+    SavedSearch update(UUID user,UUID id,SavedSearchCommand command,int expectedVersion);
     SavedSearch setEnabled(UUID user, UUID id, boolean enabled);
     void delete(UUID user, UUID id);
     Page<Job> matches(UUID user, UUID id, int page, int size);
-    void publishFirst(Job job);
+    boolean publishFirst(Job job);
 }

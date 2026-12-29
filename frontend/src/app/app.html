@@ -1,4 +1,4 @@
-<a class="skip-link" href="#main-content" (click)="skipToContent($event)">Skip to main content</a>
+<a class="skip-link" tabindex="0" href="#main-content" (click)="skipToContent($event)">{{ 'Skip to main content' | t }}</a>
 <app-navbar />
 <div id="main-content"><router-outlet /></div>
 <app-footer />

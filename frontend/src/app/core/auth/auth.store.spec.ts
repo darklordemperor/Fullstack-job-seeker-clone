@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { AuthStore } from './auth.store';
 import { SessionService } from './session.service';
@@ -10,12 +10,12 @@ import { AuthTokens, UserRole } from '../../domain/user.model';
 
 describe('Authentication state', () => {
   const tokens: AuthTokens = { accessToken: 'access', refreshToken: 'refresh', tokenType: 'Bearer' };
-  function setup(role: UserRole = 'ROLE_EMPLOYER') {
+  function setup(role: UserRole = 'ROLE_EMPLOYER', returnUrl: string | null = null) {
     const current = signal<{ user: { role: UserRole }; refreshToken: string } | null>(null);
     const session = { current, accept: vi.fn(() => current.set({ user: { role }, refreshToken: 'refresh' })), clear: vi.fn(() => current.set(null)) };
     const repo = { login: vi.fn(), registerEmployer: vi.fn(), registerJobSeeker: vi.fn(), logout: vi.fn() };
     const router = { navigateByUrl: vi.fn().mockResolvedValue(true) }, toast = { error: vi.fn() };
-    TestBed.configureTestingModule({ providers: [{ provide: AUTH_REPOSITORY, useValue: repo }, { provide: SessionService, useValue: session }, { provide: Router, useValue: router }, { provide: ToastService, useValue: toast }] });
+    TestBed.configureTestingModule({ providers: [{ provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: new Map(returnUrl ? [['returnUrl', returnUrl]] : []) } } }, { provide: AUTH_REPOSITORY, useValue: repo }, { provide: SessionService, useValue: session }, { provide: Router, useValue: router }, { provide: ToastService, useValue: toast }] });
     return { store: TestBed.inject(AuthStore), session, repo, router, toast };
   }
   it.each([
@@ -39,6 +39,13 @@ describe('Authentication state', () => {
     expect(session.accept).not.toHaveBeenCalled(); expect(router.navigateByUrl).not.toHaveBeenCalled();
     repo.login.mockReturnValue(of(tokens)); store.login({ email: 'person@example.com', password: 'password' });
     expect(store.isAuthenticated()).toBe(true);
+  });
+  it('returns to the requested job after login and registration', () => {
+    const { store, repo, router } = setup('ROLE_JOB_SEEKER', '/jobs/requested');
+    repo.login.mockReturnValue(of(tokens)); store.login({ email: 'person@example.com', password: 'password' });
+    expect(router.navigateByUrl).toHaveBeenLastCalledWith('/jobs/requested');
+    repo.registerJobSeeker.mockReturnValue(of(tokens)); store.registerJobSeeker({ email: 'new@example.com', password: 'password', displayName: 'Name' });
+    expect(router.navigateByUrl).toHaveBeenLastCalledWith('/jobs/requested');
   });
   it('clears local credentials even when logout revocation fails', async () => {
     const { store, repo, session, toast } = setup();

@@ -2,6 +2,9 @@ import { Routes } from '@angular/router';
 import { roleGuard, authenticatedGuard } from './core/auth/auth.guard';
 
 export const routes: Routes = [
+  {path:'companies',loadComponent:()=>import('./features/companies/companies.component').then(m=>m.CompaniesComponent)},
+  {path:'companies/:id',loadComponent:()=>import('./features/companies/company.component').then(m=>m.CompanyComponent)},
+  {path:'account/security',canActivate:[authenticatedGuard],data:{mode:'security'},loadComponent:()=>import('./features/auth/account-security/account-security.component').then(m=>m.AccountSecurityComponent)},
   { path: 'notifications', canActivate: [authenticatedGuard], loadComponent: () => import('./features/notifications/notifications.component').then(m => m.NotificationsComponent) },
   {
     path: '',

@@ -1,27 +1,30 @@
-import { Pipe, PipeTransform } from '@angular/core';
+import { inject, Pipe, PipeTransform } from '@angular/core';
+import { LanguageService } from '../../core/i18n/language.service';
 import { SalaryRange } from '../../domain/job.model';
 
 @Pipe({
   name: 'salaryRange',
   standalone: true,
+  pure:false,
 })
 export class SalaryRangePipe implements PipeTransform {
+  private readonly language=inject(LanguageService);
   transform(range: SalaryRange | null | undefined): string {
     if (!range) {
-      return 'Salary undisclosed';
+      return this.language.text('Salary undisclosed','ไม่ระบุเงินเดือน');
     }
     const currency = range.currency || 'THB';
     const min = range.min ?? null;
     const max = range.max ?? null;
     if (min !== null && max !== null) {
-      return `${currency} ${min.toLocaleString()} - ${max.toLocaleString()}`;
+      return `${currency} ${this.language.number(min)} - ${this.language.number(max)}`;
     }
     if (min !== null) {
-      return `${currency} ${min.toLocaleString()}+`;
+      return `${currency} ${this.language.number(min)}+`;
     }
     if (max !== null) {
-      return `Up to ${currency} ${max.toLocaleString()}`;
+      return `${this.language.text('Up to','ไม่เกิน')} ${currency} ${this.language.number(max)}`;
     }
-    return 'Salary undisclosed';
+    return this.language.text('Salary undisclosed','ไม่ระบุเงินเดือน');
   }
 }

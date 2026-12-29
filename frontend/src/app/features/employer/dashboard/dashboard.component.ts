@@ -1,29 +1,58 @@
+import { SystemMessagePipe } from '../../../core/i18n/system-message.pipe';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { EMPLOYER_REPOSITORY } from '../../../core/di/repository.tokens';
 import { EmployerStats } from '../../../domain/hiring.model';
 import { Job } from '../../../domain/job.model';
+import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 
 @Component({
-  selector: 'app-employer-dashboard', standalone: true, imports: [RouterLink],
+  selector: 'app-employer-dashboard', standalone: true, imports: [SystemMessagePipe,TranslatePipe,LocaleNumberPipe,RouterLink,SkeletonComponent],
   template: `
     <main class="shell py-8">
       <div class="flex flex-wrap items-center justify-between gap-5">
-        <div><p class="text-sm font-semibold text-blue-700">Hiring overview</p><h1 class="mt-1 text-3xl font-bold">Employer dashboard</h1></div>
-        <a routerLink="/employer/post-job" class="rounded bg-pink-600 px-6 py-3 font-bold text-white">Post a job</a>
+        <div><p class="text-sm font-semibold text-blue-700">{{ ('Hiring overview' | t) }}</p><h1 class="mt-1 text-3xl font-bold">{{ ('Employer dashboard' | t) }}</h1></div>
+        <a routerLink="/employer/post-job" class="rounded bg-pink-600 px-6 py-3 font-bold text-white">{{ ('Post a job' | t) }}</a>
       </div>
-      <a routerLink="/employer/interviews" class="mt-5 inline-block rounded-lg border px-4 py-3 text-sm font-bold">Upcoming interviews →</a>
-      <a routerLink="/employer/analytics" class="ml-0 mt-5 inline-block rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-900 sm:ml-3">Hiring analytics →</a>
-      @if (error()) { <p role="alert" class="mt-6 rounded bg-red-50 p-4 text-red-800">{{ error() }} <button class="underline" (click)="load()">Retry</button></p> }
-      @if (loading()) { <p role="status" class="mt-6">Loading your hiring overview…</p> }
+      <a routerLink="/employer/interviews" class="mt-5 inline-block rounded-lg border px-4 py-3 text-sm font-bold">{{ ('Upcoming interviews →' | t) }}</a>
+      <a routerLink="/employer/analytics" class="ml-0 mt-5 inline-block rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-900 sm:ml-3">{{ ('Hiring analytics →' | t) }}</a>
+      @if (error()) { <p role="alert" class="mt-6 rounded bg-red-50 p-4 text-red-800">{{ (error() | systemMessage) }} <button class="underline" (click)="load()">{{ ('Retry' | t) }}</button></p> }
+      @if (loading()) {
+        <p role="status" class="sr-only">{{ ('Loading your hiring overview…' | t) }}</p>
+        <div aria-hidden="true" class="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          @for (card of [1, 2, 3, 4]; track card) {
+            <div class="card-surface p-5 space-y-3">
+              <app-skeleton [height]="16" width="52%" />
+              <app-skeleton [height]="36" width="38%" />
+            </div>
+          }
+        </div>
+        <section class="card-surface mt-8 p-6 space-y-4">
+          <div class="flex items-center justify-between gap-3">
+            <app-skeleton [height]="20" width="140px" />
+            <app-skeleton [height]="16" width="128px" />
+          </div>
+          @for (row of [1, 2, 3]; track row) {
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+              <div class="flex-1 space-y-2">
+                <app-skeleton [height]="18" width="46%" />
+                <app-skeleton [height]="14" width="30%" />
+              </div>
+              <app-skeleton [height]="16" width="116px" />
+            </div>
+          }
+        </section>
+      }
       @else if (stats()) {
         <section class="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          @for (metric of metrics(); track metric.label) { <article class="card-surface p-5"><p class="text-sm text-slate-500">{{ metric.label }}</p><p class="mt-3 text-3xl font-bold">{{ metric.value }}</p></article> }
+          @for (metric of metrics(); track metric.label) { <article class="card-surface p-5"><p class="text-sm text-slate-500">{{ (metric.label | t) }}</p><p class="mt-3 text-3xl font-bold">{{ (metric.value | localNumber) }}</p></article> }
         </section>
-        <section class="card-surface mt-8 p-6"><div class="flex items-center justify-between gap-3"><h2 class="font-bold">Recent jobs</h2><a routerLink="/employer/manage-jobs" class="text-sm font-semibold text-blue-800">Manage all jobs →</a></div>
-          @for (job of jobs(); track job.id) { <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><div><p class="font-semibold">{{ job.title }}</p><p class="mt-1 text-xs text-slate-500">{{ job.status }} · {{ job.applicants }} applicants</p></div><a [routerLink]="['/employer/applicants',job.id]" class="text-sm font-semibold text-blue-800">Review applicants</a></div> }
-          @empty { <p class="mt-5 text-sm text-slate-500">Create your first job to start receiving applications.</p> }
+        <section class="card-surface mt-8 p-6"><div class="flex items-center justify-between gap-3"><h2 class="font-bold">{{ ('Recent jobs' | t) }}</h2><a routerLink="/employer/manage-jobs" class="text-sm font-semibold text-blue-800">{{ ('Manage all jobs →' | t) }}</a></div>
+          @for (job of jobs(); track job.id) { <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4"><div><p class="font-semibold">{{ job.title }}</p><p class="mt-1 text-xs text-slate-500">{{ (job.status | t) }} · {{ (job.applicants | localNumber) }} {{ ('applicants' | t) }}</p></div><a [routerLink]="['/employer/applicants',job.id]" class="text-sm font-semibold text-blue-800">{{ ('Review applicants' | t) }}</a></div> }
+          @empty { <p class="mt-5 text-sm text-slate-500">{{ ('Create your first job to start receiving applications.' | t) }}</p> }
         </section>
       }
     </main>`,

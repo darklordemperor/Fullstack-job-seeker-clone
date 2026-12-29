@@ -23,7 +23,7 @@ public class HiringAnalyticsController {
     @GetMapping
     @Operation(summary="Application-cohort hiring analytics",description="Selects applications by inclusive UTC submission dates, default last 30 days through today, maximum 366 days. Progress includes recorded events through asOf, even after the selected end date. Funnel stages count distinct applications; each conversionPercent divides by total cohort applications (null when empty), not the preceding stage. Current statuses are separate. Time-to-hire uses earliest valid HIRED event minus submission time in elapsed 24-hour days; average/median rounded to 2 decimals, null with zero samples. Missing history is disclosed, never fabricated. Repeated events never multiply applications. No writes or candidate data.")
     @io.swagger.v3.oas.annotations.responses.ApiResponses({
-        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode="200",description="Aggregate report in standard success envelope; fixed three funnel stages and four current statuses"),
+        @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode="200",description="Aggregate report in standard success envelope; fixed three funnel stages and five current statuses including WITHDRAWN"),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode="400",description="Malformed date/UUID, reversed/future range or range over 366 days; standard error envelope"),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode="401",description="Access token required"),
         @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode="403",description="Wrong role or another employer's job"),

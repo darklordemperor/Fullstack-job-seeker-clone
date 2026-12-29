@@ -1,15 +1,18 @@
+import { SystemMessagePipe } from '../../core/i18n/system-message.pipe';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { Component, inject, input, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { RESUME_REPOSITORY } from '../../core/di/repository.tokens';
 import { ResumeMetadata } from '../../domain/resume.model';
 
-@Component({
+@Component({imports: [SystemMessagePipe,TranslatePipe],
   selector: 'app-resume-download', standalone: true,
   template: `
     <button type="button" class="min-h-11 max-w-full break-all rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-left text-sm font-semibold text-blue-800 disabled:opacity-50" [disabled]="busy()" (click)="download()">
-      {{ busy() ? 'Downloading…' : 'Download PDF: ' + resume().fileName }}
+
+      {{ busy() ? (('Downloading…' | t)) : (('Download PDF:' | t) + ' ') + resume().fileName }}
     </button>
-    @if (error()) { <p role="alert" class="mt-2 text-sm text-red-700">{{ error() }}</p> }
+    @if (error()) { <p role="alert" class="mt-2 text-sm text-red-700">{{ (error() | systemMessage) }}</p> }
   `,
 })
 export class ResumeDownloadComponent {

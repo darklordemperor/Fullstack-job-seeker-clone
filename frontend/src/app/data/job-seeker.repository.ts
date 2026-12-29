@@ -4,7 +4,7 @@ import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, Observable, of } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { JobApplication } from '../domain/application.model';
+import { ApplicationStatus, JobApplication } from '../domain/application.model';
 import { ApiResponse } from './dto/api-response';
 import { JobSeekerProfile } from '../domain/job-seeker-profile.model';
 import { sampleApplications } from './sample-data';
@@ -54,6 +54,9 @@ export class JobSeekerRepository implements JobSeekerRepositoryPort {
   }
   application(id: string): Observable<ApplicationDetail> {
     return this.http.get<ApiResponse<ApplicationDetail>>(`${this.apiUrl}/applications/${id}`).pipe(map(response => response.data));
+  }
+  withdraw(id: string, expectedStatus: ApplicationStatus): Observable<JobApplication> {
+    return this.http.post<ApiResponse<JobApplication>>(`${this.apiUrl}/applications/${id}/withdraw`, { expectedStatus }).pipe(map(response => response.data));
   }
   settings(): Observable<SeekerSettings> {
     return this.http.get<ApiResponse<SeekerSettings>>(`${this.apiUrl}/job-seeker/settings`).pipe(map(response => response.data));

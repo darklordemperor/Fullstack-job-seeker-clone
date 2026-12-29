@@ -27,6 +27,10 @@ public class JdbcInterviewAdapter implements InterviewPort {
     public boolean hasActive(UUID application) {
         return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from interviews where application_id=? and status in ('PROPOSED','CONFIRMED'))", Boolean.class, application));
     }
+    public List<Interview> activeForApplication(UUID application) {
+        return jdbc.queryForList("select id from interviews where application_id=? and status in ('PROPOSED','CONFIRMED') order by id", UUID.class, application)
+            .stream().map(this::find).toList();
+    }
     public boolean overlaps(UUID employer, UUID candidate, UUID excluded, Interview.Slot slot) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
             select exists(select 1 from interviews i join interview_slots s on s.id=i.selected_slot_id

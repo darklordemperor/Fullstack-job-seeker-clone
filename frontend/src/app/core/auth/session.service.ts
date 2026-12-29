@@ -1,4 +1,5 @@
 import { SESSION_REPOSITORY } from '../di/repository.tokens';
+import { clearPendingMessages } from '../messaging/pending-message.storage';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, finalize, map, shareReplay, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -16,10 +17,11 @@ export class SessionService {
 
   accept(tokens: AuthTokens): void {
     const session = this.decode(tokens);
+    if(this.current()&&this.current()?.user.id!==session.user.id)clearPendingMessages();
     localStorage.setItem(key, JSON.stringify(tokens));
     this.current.set(session);
   }
-  clear(): void { localStorage.removeItem(key); this.current.set(null); }
+  clear(): void { clearPendingMessages();localStorage.removeItem(key); this.current.set(null); }
   expired(): boolean { return (this.current()?.expiresAt ?? 0) <= Date.now() + 5000; }
 
   refresh(): Observable<string> {

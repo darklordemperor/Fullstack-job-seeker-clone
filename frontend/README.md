@@ -13,11 +13,13 @@ frontend/
 |   |-- data/                HTTP repositories, wire DTOs and request mappers
 |   |-- features/
 |   |   |-- home/            public landing/search entry
-|   |   |-- auth/            login and job-seeker/employer registration
+|   |   |-- auth/            login, registration, verification and password security/recovery
 |   |   |-- jobs/            public search, detail and shared apply/save controls
-|   |   |-- job-seeker/      profile, applications, saved jobs/searches, résumés and settings
-|   |   |-- employer/        dashboard, jobs, applicants, analytics, scorecards and settings
+|   |   |-- companies/       public directory/profile/jobs and private candidate following
+|   |   |-- job-seeker/      profile, applications, saved jobs/searches, recommendations, résumés and settings
+|   |   |-- employer/        dashboard, candidate discovery, jobs, applicants, analytics, scorecards and settings
 |   |   |-- interviews/      shared candidate/employer schedules and revision history
+|   |   |-- messages/        shared private application conversations, explicit read state and retry workflow
 |   |   |-- notifications/   private inbox and record links
 |   |   `-- admin/           dashboard, users/bans and application moderation
 |   |-- shared/              reusable UI and pipes
@@ -42,17 +44,29 @@ Features inject contracts through `core/di/repository.tokens.ts`; implementation
 
 | Access | Routes | Features |
 | --- | --- | --- |
-| Public | `/`, `/jobs`, `/jobs/:id` | URL-based keyword/location filters, pagination, detail, apply/save controls |
+| Public | `/`, `/jobs`, `/jobs/:id` | URL-based keyword/location, salary/currency and employment/work-mode filters, date/salary sorting, pagination, detail and apply/save controls |
 | Authentication | `/auth/login`, `/auth/register-job-seeker`, `/auth/register-employer` | Registration, login, token refresh and logout |
-| Job seeker | `/job-seeker/profile`, `/job-seeker/my-applications`, `/job-seeker/settings` | Profile/work-history editing, avatar upload, submitted applications and preferences |
-| Job seeker workspace | `/job-seeker/saved-jobs`, `/job-seeker/saved-searches`, `/job-seeker/resumes` | Saved jobs, current search matches and in-app alerts, private PDF versions |
+| Account security | `/account/security`, `/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password` | Verification status/resend, deliberate link consumption, recovery and password changes |
+| Job seeker | `/job-seeker/profile`, `/job-seeker/my-applications`, `/job-seeker/settings` | Profile/work-history editing, avatar upload, application history/withdrawal and preferences |
+| Job seeker workspace | `/job-seeker/saved-jobs`, `/job-seeker/saved-searches`, `/job-seeker/resumes` | Saved jobs, editable searches, explicit in-app/email channels and frequency, current matches and private PDF versions |
+| Public companies | `/companies`, `/companies/:id` | Public directory, safe company details and active jobs |
+| Candidate following | `/job-seeker/following` | Own followed companies, explicit future in-app alerts and unavailable-company removal |
+| Job recommendations | `/job-seeker/recommendations` | Private opt-in recommendations, current profile matching, explicit reasons/scores and shared apply/save actions |
 | Employer | `/employer/dashboard`, `/employer/post-job`, `/employer/manage-jobs`, `/employer/applicants/:id`, `/employer/settings` | Company settings, job publishing and applicant pipeline with snapshots/private notes |
 | Employer reporting | `/employer/analytics`, `/employer/interviews/:id/scorecard` | UTC cohort metrics and private draft/final interview feedback |
+| Candidate discovery | `/employer/candidates` | Employer-only paginated search of opted-in safe profiles; URL filters, current-consent detail checks and no private contact/résumé fields |
+| Employer job editor | `/employer/jobs/:id/edit` | Load an owned draft/active/closed job, edit fields and save without changing its status; retry publication using the same saved job |
 | Both hiring roles | `/job-seeker/interviews`, `/employer/interviews` | Proposals, acceptance, decline, cancellation, rescheduling, calendar downloads, outcomes and history according to role |
+| Application messaging | `/job-seeker/messages?applicationId=...`, `/employer/messages?applicationId=...` | Participant-only inbox/history, explicit unread watermarks, same-ID send retries and read-only terminal history |
 | Authenticated | `/notifications` | Private inbox, unread filtering, persistent read state and exact-record links |
 | Admin | `/admin/dashboard`, `/admin/users`, `/admin/applications` | Statistics, user bans/unbans and audited application deletion |
+| Admin jobs | `/admin/jobs` | Paginated listings, confirmation before closing and retryable failure states |
 
-Role groups use `roleGuard(...)`; the inbox uses `authenticatedGuard`. The backend enforces ownership and permissions. Candidate responses never include private employer notes or scorecards. API failures propagate to error/retry states; demo mode is disabled in both environment files. Profile-discovery and recommendation settings persist but do not trigger discovery or email delivery.
+Role groups use `roleGuard(...)`; the inbox uses `authenticatedGuard`. The backend enforces ownership and permissions. Candidate responses never include private employer notes or scorecards. API failures propagate to error/retry states; demo mode is disabled in both environment files. Candidate discovery uses the saved explicit opt-in and current ban status on every request, exposes only name/location/summary/skill names, and refreshes when the window regains focus. Recommendations use an independent saved opt-in and current skills/location/salary, show literal-match reasons and rule scores, and exclude closed/already-applied/banned-employer jobs. Neither feature sends email.
+
+Protected routes and public job actions preserve `returnUrl` through sign-in/registration. Destinations are limited to internal public/authenticated pages and the signed-in role's route group. Returning to a job never submits an application automatically. The job editor uses component-scoped `JobEditorStore`; pending writes are guarded, failed publication retains the committed draft ID, and the URL becomes its edit URL so reloading resumes that draft. Industry is omitted because the API does not support it.
+
+Messaging renders bodies as plain text. An unconfirmed send retains its original ID/text across reloads in user/application-scoped sessionStorage, with in-memory fallback if storage is blocked. Drafts clear on sign-out/account switch; they are not permanent localStorage history. Opening a thread does not mark messages or notification items read. See [Application messaging](../contracts/APPLICATION_MESSAGING.md) for pagination and delivery boundaries.
 
 ## Development
 
@@ -69,12 +83,15 @@ Open `http://localhost:4200`. The default proxy sends `/api` and `/uploads` to `
 
 ```powershell
 npm.cmd run check:architecture
+npm.cmd run check:i18n
 npm.cmd test -- --watch=false
 npm.cmd run test:coverage
 npm.cmd run build
 ```
 
-Architecture checks run automatically before builds and unit tests. Angular runs Vitest with JSDOM; coverage reports are written under `coverage/`. The production build is served from `dist/JobSDB-clone/browser` by the Docker Nginx image. Nginx proxies `/api` and `/uploads` and falls back to `index.html` for Angular deep links.
+Architecture and localization checks run automatically before builds, unit tests and coverage. Angular runs Vitest with JSDOM; coverage reports are written under `coverage/`. The production build is served from `dist/JobSDB-clone/browser` by the Docker Nginx image. Nginx proxies `/api` and `/uploads` and falls back to `index.html` for Angular deep links.
+
+EN/TH presentation lives in `core/i18n/`: explicit text catalogs, preference storage, locale-aware date/number pipes, system-error fallbacks and notification formatting. Preserve user text and API/select values when adding a translation. See [Thai localization](../contracts/THAI_LOCALIZATION.md) for the complete rules and browser workflows.
 
 See [Testing and coverage](../contracts/TESTING.md) for coverage gates and report locations.
 

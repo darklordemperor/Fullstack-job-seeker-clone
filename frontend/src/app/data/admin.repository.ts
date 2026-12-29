@@ -5,6 +5,7 @@ import { map, Observable, of } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { JobApplication } from '../domain/application.model';
 import { AdminStats } from '../domain/admin.model';
+import { AdminJob } from '../domain/admin.model';
 import { ApiResponse } from './dto/api-response';
 import { PagedResponse } from '../domain/page.model';
 import { User } from '../domain/user.model';
@@ -14,6 +15,14 @@ import { sampleApplications, sampleStats, sampleUsers } from './sample-data';
 export class AdminRepository implements AdminRepositoryPort {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
+
+  jobsPage(page: number): Observable<PagedResponse<AdminJob>> {
+    return this.http.get<ApiResponse<PagedResponse<AdminJob>>>(`${this.apiUrl}/admin/jobs/page`, { params: { page, size: 8 } }).pipe(map(response => response.data));
+  }
+
+  closeJob(id: string): Observable<void> {
+    return this.http.patch<ApiResponse<void>>(`${this.apiUrl}/admin/jobs/${id}/close`, {}).pipe(map(() => undefined));
+  }
 
   usersPage(page: number): Observable<PagedResponse<User>> {
     return this.http.get<ApiResponse<PagedResponse<User>>>(`${this.apiUrl}/admin/users/page`, { params: { page, size: 8 } }).pipe(map(response => response.data));

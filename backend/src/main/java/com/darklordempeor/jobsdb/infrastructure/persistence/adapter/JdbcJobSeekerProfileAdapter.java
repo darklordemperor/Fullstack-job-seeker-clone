@@ -23,6 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class JdbcJobSeekerProfileAdapter implements JobSeekerProfilePort {
+    @Override
+    @Transactional
+    public void initialize(UUID userId, String fullName) {
+        jdbc.update("insert into job_seeker_profiles (user_id, full_name) values (?, ?)", userId, fullName);
+    }
 	private final JdbcTemplate jdbc;
     private final ObjectMapper json;
 

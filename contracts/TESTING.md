@@ -1,8 +1,24 @@
 # Testing and coverage
 
-Use the repository's Maven/JUnit/Mockito and Angular/Vitest suites for unit tests. Real PostgreSQL tests exercise API contracts, permissions, concurrency and transactions. Playwright exercises the rendered Angular application and real API; only the deliberate loading/error-state test intercepts requests.
+Use the repository's Maven/JUnit/Mockito and Angular/Vitest suites for unit tests. Real PostgreSQL tests exercise API contracts, permissions, concurrency and transactions. Playwright exercises the rendered Angular application and real API; deliberate loading/error-state and publication-recovery scenarios intercept requests.
+
+Messaging acceptance uses `npm.cmd run test:e2e -- e2e/messaging-workflows.spec.ts --project=chromium --project=webkit`. It exercises real participant writes/notifications, explicit read state, terminal history, plain-text markup, older-page watermarks, and a successful server write followed by a deliberately lost response/reload/retry with the same key. Private retry drafts must clear on real sign-out. `MessagingIntegrationTest` covers same/distinct-key concurrency, owner boundaries, sequence pagination, bans, cascade deletion and notification-failure rollback. See [Application messaging](APPLICATION_MESSAGING.md) for exact checkpoint results. These tests need only isolated PostgreSQL; they do not enable external mail.
 
 ## Quick commands
+
+Localization checks run automatically before frontend unit tests, coverage and builds, or directly with `npm.cmd run check:i18n`. The Thai acceptance suite is `npm.cmd run test:e2e -- e2e/thai-localization-workflows.spec.ts --project=chromium --project=webkit`; it covers public/candidate/employer/admin screens at 390px and 1440px, reversible input/notice localization, real saves/publishing/messaging, moderation dialogs and blocked preference storage. See [Thai localization](THAI_LOCALIZATION.md) for the current measured results. English workflow suites remain regression coverage for unchanged API values and role behavior.
+
+Full browser runs now include account SMTP acceptance. Start the optional local Mailpit sink before Playwright: `docker compose --profile mail up -d mailpit`. In the PowerShell session that launches Playwright, set the following in addition to the isolated `TEST_DATABASE_*` variables below:
+
+```powershell
+$env:EMAIL_DELIVERY_ENABLED='true'
+$env:SMTP_HOST='127.0.0.1'
+$env:SMTP_PORT='1125'
+$env:PUBLIC_APP_URL='http://127.0.0.1:4207'
+$env:MAIL_POLL_MS='100'
+```
+
+The account suite queries the loopback-only Mailpit API at port 8125 and sends only to the local SMTP sink. GitHub Actions supplies an isolated Mailpit service and these settings only to its browser job. Unit/database jobs retain disabled delivery. See [Account security](ACCOUNT_SECURITY.md) for deployment configuration and [Application withdrawal](APPLICATION_WITHDRAWAL.md) for the added lifecycle cases. Do not run fixture-writing browser and database suites concurrently.
 
 ```bash
 cd backend
@@ -44,6 +60,8 @@ Rollback tests inject an exception **after a real snapshot, event or audit SQL w
 
 ## Browser tests
 
+`flow-completion-workflows.spec.ts` covers job-detail return after login/registration, persisted registration names, a failed publication followed by reload/retry of the same draft, editing without republishing, and confirmed/cancelled admin closure at phone and desktop widths. Browser interception is limited to the deliberate publication-failure/delay scenario; the remaining writes use the real isolated API/database.
+
 Keep the isolated database running, stop integration tests before browser tests, and leave ports 4207 and 8085 free. Browser tests start their own Angular and Spring servers and stop them after the run. They use the same `TEST_DATABASE_*` variables above; the local default is PostgreSQL on port 55437. The launcher rejects database names other than `jobsdb_test`.
 
 ```bash
@@ -56,7 +74,7 @@ npm run test:e2e:chromium
 
 On Windows omit `--with-deps`. Set `JAVA_HOME` to Java 21 if needed. The launcher applies a Windows-only JDK selector fallback to the test backend process; production configuration is unaffected.
 
-The Chromium matrix visits 26 role/route combinations per viewport (364 combinations), including private résumés and saved searches for candidates, employer hiring analytics, and the notification inbox for candidate, employer and admin accounts:
+The Chromium matrix visits 28 role/route combinations per viewport (392 combinations), including private résumés and saved searches for candidates, employer hiring analytics and owned-job editing, admin job moderation, and the notification inbox for candidate, employer and admin accounts:
 
 | Width × height | Purpose |
 | --- | --- |

@@ -1,4 +1,4 @@
-export type ApplicationStatus = 'SUBMITTED' | 'REVIEWING' | 'REJECTED' | 'HIRED';
+export type ApplicationStatus = 'SUBMITTED' | 'REVIEWING' | 'REJECTED' | 'HIRED' | 'WITHDRAWN';
 
 export interface JobApplication {
   id: string;

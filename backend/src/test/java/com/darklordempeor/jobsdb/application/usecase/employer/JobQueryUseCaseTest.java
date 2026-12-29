@@ -81,6 +81,13 @@ class JobQueryUseCaseTest {
             assertThatThrownBy(() -> useCase.find(active.id())).isInstanceOf(ResourceNotFoundException.class);
         }
     }
+    @Test void advancedBrowseKeepsTheSameCriteriaForCountAndResults() {
+        var criteria=new com.darklordempeor.jobsdb.domain.model.JobCriteria("java","",0,null,"THB",null,null,null);
+        when(jobs.search(criteria,0,8)).thenReturn(List.of(job()));when(jobs.countMatching(criteria)).thenReturn(9L);
+        var result=useCase.browse(-1,100,criteria);assertThat(result.content()).hasSize(1);assertThat(result.totalElements()).isEqualTo(9);assertThat(result.totalPages()).isEqualTo(2);
+        verify(jobs).search(criteria,0,8);verify(jobs).countMatching(criteria);
+        useCase.browse(0,0,criteria);verify(jobs).search(criteria,0,1);
+    }
 	private Job job() {
 		return new Job(UUID.randomUUID(), UUID.randomUUID(), "Title", "Description", "Bangkok", 100, 200, "THB",
 				JobStatus.ACTIVE, Instant.now());

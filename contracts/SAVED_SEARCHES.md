@@ -1,12 +1,14 @@
 # Saved searches and in-app job alerts
 
-Candidates manage searches at `/job-seeker/saved-searches`, accessible from their account/mobile menu. The public jobs page offers **Save this search & create alerts**, carrying its keyword/location into the creation form. The workspace adds salary criteria, current matching jobs, pause/resume controls and confirmed deletion. Existing public search endpoints and response payloads are unchanged.
+Candidates manage searches at `/job-seeker/saved-searches`, accessible from their account/mobile menu. The public jobs page carries all criteria and sort into the creation form. The workspace supports current matches, editing, explicit in-app/email channels, email frequency, pause/resume and deletion. [Advanced job search](ADVANCED_JOB_SEARCH.md) adds V14 criteria; [Saved-search preferences](SAVED_SEARCH_PREFERENCES.md) specifies V15 editing, version checks and opt-in email delivery. Existing response fields remain.
 
 ## Matching and delivery rules
 
 - Keyword: literal case-insensitive substring in title or description. Location: literal case-insensitive substring. `%` and `_` are ordinary text, not wildcard operators. Thai text is supported without English full-text stemming.
 - Salary: inclusive overlap with the advertised range, in the selected three-letter currency. No conversion. A minimum filter needs the job's maximum salary; a maximum filter needs its minimum. An undisclosed required bound does not match. Zero is valid.
-- At least one keyword, location or salary criterion is required. Text is trimmed; salary currency is uppercased and removed when no salary bounds exist.
+- At least one keyword, location, salary, currency, employment-type or work-mode criterion is required. Text is trimmed and currency uppercased. Explicit currency now remains a filter even without salary bounds; blank currency means any currency when no salary bounds/sort require one.
+- Employment type and work mode match exact optional values. Legacy jobs without these attributes do not match an explicit arrangement filter.
+- Sort is NEWEST (default), OLDEST, SALARY_HIGH or SALARY_LOW. Salary sorting requires a currency and orders by advertised minimum, with missing minima last. UUID is a stable tie-breaker. Sort changes result order, not alert eligibility or criteria-duplicate identity.
 - Each candidate can keep at most 20 searches. Identical normalized criteria are rejected regardless of display name; keyword/location comparison for duplicates is case-insensitive. Pause retains a search and its capacity slot. Delete frees a slot and retains existing notifications.
 - Only a job's **first publication** generates alerts. Draft creation, active edits, repeated activation and closing/reopening do not generate additional alerts. Saving or resuming a search does not backfill old jobs.
 - Overlapping searches produce **one notification per candidate/job**, linking to `/jobs/{jobId}`. Paused searches and banned candidates do not receive new alerts. A later-closed job may no longer be publicly available when its notification is opened.
@@ -20,6 +22,7 @@ All routes require `ROLE_JOB_SEEKER`. The authenticated principal supplies the o
 | --- | --- |
 | `GET /api/job-seeker/saved-searches` | Array of at most 20 searches, newest first with UUID tie-breaker |
 | `POST /api/job-seeker/saved-searches` | Name and criteria; returns newly enabled search |
+| `PUT /api/job-seeker/saved-searches/{searchId}` | `{search:{criteria and channel choices},expectedVersion}`; replaces owned criteria/preferences, preserves paused state |
 | `PATCH /api/job-seeker/saved-searches/{searchId}` | `{ "enabled": false }` or true; returns updated search |
 | `DELETE /api/job-seeker/saved-searches/{searchId}` | Returns existing success envelope with null data |
 | `GET /api/job-seeker/saved-searches/{searchId}/jobs?page=0` | Existing `JobResponse` page: `content`, `totalElements`, `totalPages`, `page`; eight results per page |
@@ -33,7 +36,13 @@ Creation example:
   "location": "Bangkok",
   "salaryMin": 50000,
   "salaryMax": 100000,
-  "currency": "THB"
+  "currency": "THB",
+  "employmentType": "FULL_TIME",
+  "workMode": "REMOTE",
+  "sort": "SALARY_HIGH",
+  "inAppEnabled": true,
+  "emailEnabled": false,
+  "emailFrequency": "IMMEDIATE"
 }
 ```
 
@@ -49,7 +58,14 @@ Success uses `ApiResponse<T>` with `success`, `data`, `message`, `timestamp`. Ex
   "salaryMax": 100000,
   "currency": "THB",
   "enabled": true,
-  "createdAt": "2026-10-24T14:00:00Z"
+  "createdAt": "2026-10-24T14:00:00Z",
+  "employmentType": "FULL_TIME",
+  "workMode": "REMOTE",
+  "sort": "SALARY_HIGH",
+  "inAppEnabled": true,
+  "emailEnabled": false,
+  "emailFrequency": "IMMEDIATE",
+  "version": 1
 }
 ```
 
@@ -59,11 +75,11 @@ The inbox item shape is unchanged; its `kind` enum gains `JOB_MATCH`. The fronte
 
 ## Architecture and transactions
 
-`SavedSearchUseCase` owns normalization, validation and matching-result enrichment. `SavedSearchPort` is the focused application boundary; `JdbcSavedSearchAdapter` owns SQL and row mapping. Controllers map validated input through `ApiCommandMapper`. No new JPA entities, framework dependencies or background infrastructure were introduced.
+`SavedSearchUseCase` owns saved-name validation and matching-result enrichment. Framework-free `JobCriteria` owns normalized search rules shared with public search. `SavedSearchPort` is the focused application boundary; `JdbcSavedSearchAdapter` owns SQL and row mapping. `JobSearchSql.MATCH` is shared with public results and publication delivery. Controllers map validated input through `ApiCommandMapper`. No new JPA entities, framework dependencies or background infrastructure were introduced by this search extension.
 
 `EmployerUseCase.updateStatus` now runs in a transaction. First publication claims the job ID and inserts notifications with a single set-based `INSERT ... SELECT`, deduplicating recipients before insertion. Any alert-write failure rolls back the claim and job status together. A unique publication key serializes concurrent publication attempts; the existing notification event-key constraint provides another duplicate barrier. Account row locking serializes concurrent search creation so the 20-search cap cannot be exceeded.
 
-Matching considers enabled searches visible to the delivery SQL statement. A pause committed concurrently with publication can race an already-started statement. Delivery is synchronous; a very large subscriber population would warrant a durable outbox/worker in a separately scoped change. No SMTP, push, instant streaming, ranking or external delivery is included.
+In-app delivery considers enabled opted-in searches visible to its publication statement. V15 email capture is durable and asynchronous through the shared SMTP outbox, with UTC daily/weekly options and consent checks before leases. See [delivery boundaries and cancellation policy](SAVED_SEARCH_PREFERENCES.md#publication-timing-and-deduplication). No push, streaming or recommendation ranking is introduced.
 
 Frontend components call a scoped `SavedSearchesStore`, which injects the repository interface through the existing DI composition root. Request mapping belongs to `data/mappers`; pure validation remains in `domain`. Failed saves retain entered values; failed mutations retain existing records. Request versions reject stale list/result responses and responses after destruction.
 

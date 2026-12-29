@@ -1,4 +1,6 @@
-import { Component, ElementRef, inject } from '@angular/core';
+import { Component, ElementRef, effect, inject } from '@angular/core';
+import { LanguageService } from './core/i18n/language.service';
+import { TranslatePipe } from './core/i18n/translate.pipe';
 import { RouterOutlet } from '@angular/router';
 import { FooterComponent } from './core/layout/footer/footer.component';
 import { NavbarComponent } from './core/layout/navbar/navbar.component';
@@ -7,12 +9,14 @@ import { ToastComponent } from './shared/ui/toast/toast.component';
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [FooterComponent, NavbarComponent, RouterOutlet, ToastComponent],
+  imports: [TranslatePipe, FooterComponent, NavbarComponent, RouterOutlet, ToastComponent],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
 export class App {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly language=inject(LanguageService);
+  constructor(){effect(()=>{this.element.ownerDocument.documentElement.lang=this.language.current()==='TH'?'th':'en';});}
 
   protected skipToContent(event: Event): void {
     event.preventDefault();

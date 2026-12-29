@@ -26,6 +26,7 @@ public class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/api/auth/**", "/swagger-ui.html", "/swagger-ui/**", "/api-docs/**", "/uploads/**", "/error").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/jobs", "/api/jobs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET,"/api/companies","/api/companies/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/jobs").hasAuthority("ROLE_EMPLOYER")
 						.requestMatchers(HttpMethod.PUT, "/api/jobs/*").hasAuthority("ROLE_EMPLOYER")
 						.requestMatchers(HttpMethod.PATCH, "/api/jobs/*/status").hasAuthority("ROLE_EMPLOYER")

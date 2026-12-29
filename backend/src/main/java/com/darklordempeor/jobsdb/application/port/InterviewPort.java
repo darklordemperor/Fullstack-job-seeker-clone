@@ -8,6 +8,7 @@ public interface InterviewPort {
     Context lockApplication(UUID id);
     void lockParticipants(UUID employer, UUID candidate);
     boolean hasActive(UUID application);
+    java.util.List<Interview> activeForApplication(UUID application);
     boolean overlaps(UUID employer, UUID candidate, UUID excluded, Interview.Slot slot);
     Interview find(UUID id);
     void save(Interview interview, boolean create);

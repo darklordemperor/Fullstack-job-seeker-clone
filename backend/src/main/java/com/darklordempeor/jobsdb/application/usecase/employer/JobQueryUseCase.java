@@ -28,6 +28,11 @@ public class JobQueryUseCase {
         return com.darklordempeor.jobsdb.application.model.HiringModels.Page.of(
                 publicJobs(safePage, safeSize, query, location), total, safePage, safeSize);
     }
+    @org.springframework.transaction.annotation.Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public com.darklordempeor.jobsdb.application.model.HiringModels.Page<JobView> browse(int page,int size,com.darklordempeor.jobsdb.domain.model.JobCriteria criteria) {
+        int safePage=Math.max(0,page),safeSize=Math.max(1,Math.min(8,size));
+        return com.darklordempeor.jobsdb.application.model.HiringModels.Page.of(enrichment.enrich(jobs.search(criteria,safePage,safeSize)),jobs.countMatching(criteria),safePage,safeSize);
+    }
 
 	public long countPublicJobs(String query, String location) {
 		return jobs.countPublic(normalize(query), normalize(location));

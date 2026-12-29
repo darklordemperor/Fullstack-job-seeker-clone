@@ -31,6 +31,9 @@ public class AdminUseCase {
 	}
 
     public java.util.List<User> allUsers() { return users.findAll(); }
+    public com.darklordempeor.jobsdb.application.model.HiringModels.Page<com.darklordempeor.jobsdb.application.model.HiringModels.AdminJob> jobs(int page, int size) {
+        return hiring.jobs(Math.max(0, page), Math.max(1, Math.min(50, size)));
+    }
     public java.util.List<com.darklordempeor.jobsdb.domain.model.JobApplication> allApplications() { return applications.findAll(); }
 
 	public AdminStats stats() {
@@ -73,8 +76,9 @@ public class AdminUseCase {
     }
 
 	public void closeJob(java.util.UUID jobId) {
-		jobs.findById(jobId).ifPresent(job -> jobs.save(new com.darklordempeor.jobsdb.domain.model.Job(
+        var job = jobs.findById(jobId).orElseThrow(() -> new ResourceNotFoundException("Job not found"));
+		jobs.save(new com.darklordempeor.jobsdb.domain.model.Job(
 				job.id(), job.employerId(), job.title(), job.description(), job.location(), job.salaryMin(), job.salaryMax(),
-				job.salaryCurrency(), JobStatus.CLOSED, job.createdAt())));
+				job.salaryCurrency(), JobStatus.CLOSED, job.createdAt(),job.employmentType(),job.workMode()));
 	}
 }

@@ -8,6 +8,8 @@ import { ApplicationDetail, EmployerStats } from '../hiring.model';
 export interface EmployerRepositoryPort {
   profile(): Observable<EmployerProfile>;
   jobs(): Observable<Job[]>;
+  job(id: string): Observable<Job>;
+  updateJob(id: string, job: Partial<Job>): Observable<Job>;
   createJob(job: Partial<Job>): Observable<Job>;
   updateJobStatus(id: string, status: Job['status']): Observable<Job>;
   updateProfile(profile: EmployerProfile): Observable<EmployerProfile>;

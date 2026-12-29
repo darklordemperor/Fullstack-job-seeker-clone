@@ -1,79 +1,130 @@
-import { Component, inject, signal } from '@angular/core';
+import { SystemMessagePipe } from '../../../core/i18n/system-message.pipe';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { firstValueFrom } from 'rxjs';
-import { EMPLOYER_REPOSITORY } from '../../../core/di/repository.tokens';
-import { ToastService } from '../../../shared/ui/toast/toast.service';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { JobEditorStore } from './job-editor.store';
+import { EmploymentType,WorkMode } from '../../../domain/job.model';
+import { JobArrangementFieldsComponent } from '../../../shared/ui/job-arrangement-fields.component';
+import { LanguageService } from '../../../core/i18n/language.service';
+import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 
 @Component({
   selector: 'app-post-job',
   standalone: true,
-  imports: [FormsModule],
+  providers: [JobEditorStore],
+  imports: [SystemMessagePipe,TranslatePipe,FormsModule, RouterLink,JobArrangementFieldsComponent,SkeletonComponent],
   template: `
     <main class="shell max-w-3xl py-8">
-      <h1 class="text-2xl font-bold">Post a job</h1>
-      <p class="mt-2 text-sm text-slate-600">Create a draft with enough detail for job seekers to understand the role.</p>
-      <form class="card-surface mt-6 grid gap-4 p-6" (ngSubmit)="save('DRAFT')">
+      <h1 class="mt-4 text-2xl font-bold">{{ store.job() ? (('Edit job' | t)) : (('Post a job' | t)) }}</h1>
+      <p class="mt-2 text-sm text-slate-600">{{ ('Create a draft with enough detail for job seekers to understand the role.' | t) }}</p>
+      @if (store.error()) { <p role="alert" class="mt-5 text-red-800">{{ (store.error() | systemMessage) }} <button class="underline" (click)="load()">{{ ('Retry' | t) }}</button></p> }
+      @if (store.actionError()) { <p role="alert" class="mt-5 text-red-800">{{ (store.actionError() | systemMessage) }}</p> }
+      @if (store.notice()) { <p role="status" class="mt-5 text-emerald-800">{{ (store.notice() | t) }}</p> }
+      @if (store.loading()) {
+        <p role="status" class="sr-only">{{ ('Loading job…' | t) }}</p>
+        <section class="card-surface mt-6 grid gap-5 p-6">
+          @for (field of [1, 2, 3]; track field) {
+            <div class="space-y-2">
+              <app-skeleton [height]="16" width="28%" />
+              <app-skeleton [height]="44" width="100%" />
+            </div>
+          }
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="space-y-2"><app-skeleton [height]="16" width="42%" /><app-skeleton [height]="44" width="100%" /></div>
+            <div class="space-y-2"><app-skeleton [height]="16" width="42%" /><app-skeleton [height]="44" width="100%" /></div>
+          </div>
+          <div class="space-y-2">
+            <app-skeleton [height]="16" width="24%" />
+            <app-skeleton [height]="144" width="100%" />
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <app-skeleton [height]="44" width="132px" />
+            <app-skeleton [height]="44" width="132px" />
+          </div>
+        </section>
+      } @else {
+      <form class="card-surface mt-6 p-6" (ngSubmit)="save('DRAFT')">
+        <fieldset class="grid min-w-0 gap-4" [disabled]="store.loading() || store.saving() || !!store.error()">
         <label for="job-title" class="grid gap-2 text-sm font-semibold">
-          Job title
-          <input id="job-title" class="w-full h-11 rounded-md border border-slate-300 px-3" placeholder="Job title" [ngModel]="title()" (ngModelChange)="title.set($event)" name="title">
+
+          {{ ('Job title' | t) }}
+          <input id="job-title" class="w-full h-11 rounded-md border border-slate-300 px-3" [placeholder]="('Job title' | t)" [ngModel]="title()" (ngModelChange)="title.set($event)" name="title">
         </label>
         <label for="job-location" class="grid gap-2 text-sm font-semibold">
-          Location
-          <input id="job-location" class="w-full h-11 rounded-md border border-slate-300 px-3" placeholder="Location" [ngModel]="location()" (ngModelChange)="location.set($event)" name="location">
+
+          {{ ('Location' | t) }}
+          <input id="job-location" class="w-full h-11 rounded-md border border-slate-300 px-3" [placeholder]="('Location' | t)" [ngModel]="location()" (ngModelChange)="location.set($event)" name="location">
         </label>
-        <label for="job-industry" class="grid gap-2 text-sm font-semibold">
-          Industry
-          <input id="job-industry" class="w-full h-11 rounded-md border border-slate-300 px-3" placeholder="Industry" [ngModel]="industry()" (ngModelChange)="industry.set($event)" name="industry">
-        </label>
+        <app-job-arrangement-fields [filter]="false" [employmentType]="employmentType()" (employmentTypeChange)="employmentType.set($event)" [workMode]="workMode()" (workModeChange)="workMode.set($event)" />
+        <label class="grid gap-2 text-sm font-semibold">{{ language.text('Salary currency','สกุลเงินของเงินเดือน') }}<input class="h-11 min-w-0 rounded-md border border-slate-300 px-3 uppercase" name="salaryCurrency" maxlength="3" [ngModel]="currency()" (ngModelChange)="currency.set($event)"></label>
         <div class="grid gap-4 sm:grid-cols-2">
           <label for="job-salaryMin" class="grid gap-2 text-sm font-semibold">
-            Minimum salary
-            <input id="job-salaryMin" class="w-full h-11 rounded-md border border-slate-300 px-3" type="number" placeholder="Minimum salary" [ngModel]="salaryMin()" (ngModelChange)="salaryMin.set($event)" name="salaryMin">
+
+            {{ ('Minimum salary' | t) }}
+            <input id="job-salaryMin" class="w-full h-11 rounded-md border border-slate-300 px-3" type="number" [placeholder]="('Minimum salary' | t)" [ngModel]="salaryMin()" (ngModelChange)="salaryMin.set($event)" name="salaryMin">
           </label>
           <label for="job-salaryMax" class="grid gap-2 text-sm font-semibold">
-            Maximum salary
-            <input id="job-salaryMax" class="w-full h-11 rounded-md border border-slate-300 px-3" type="number" placeholder="Maximum salary" [ngModel]="salaryMax()" (ngModelChange)="salaryMax.set($event)" name="salaryMax">
+
+            {{ ('Maximum salary' | t) }}
+            <input id="job-salaryMax" class="w-full h-11 rounded-md border border-slate-300 px-3" type="number" [placeholder]="('Maximum salary' | t)" [ngModel]="salaryMax()" (ngModelChange)="salaryMax.set($event)" name="salaryMax">
           </label>
         </div>
         <label for="job-description" class="grid gap-2 text-sm font-semibold">
-          Description
-          <textarea id="job-description" class="w-full min-h-36 rounded-md border border-slate-300 p-3" placeholder="Description" [ngModel]="description()" (ngModelChange)="description.set($event)" name="description"></textarea>
+
+          {{ ('Description' | t) }}
+          <textarea id="job-description" class="w-full min-h-36 rounded-md border border-slate-300 p-3" [placeholder]="('Description' | t)" [ngModel]="description()" (ngModelChange)="description.set($event)" name="description"></textarea>
         </label>
         <div class="flex flex-wrap gap-3">
-          <button type="submit" class="rounded-md border border-slate-300 px-6 py-3 text-sm font-bold">Save draft</button>
-          <button type="button" class="rounded-md bg-pink-600 px-6 py-3 text-sm font-bold text-white" (click)="save('ACTIVE')">Publish job</button>
+          <button type="submit" class="rounded-md border border-slate-300 px-6 py-3 text-sm font-bold">{{ store.saving() ? (('Saving…' | t)) : store.job() ? (('Save changes' | t)) : (('Save draft' | t)) }}</button>
+          @if (store.job()?.status !== 'ACTIVE') { <button type="button" class="rounded-md bg-pink-600 px-6 py-3 text-sm font-bold text-white" (click)="save('ACTIVE')">{{ ('Publish job' | t) }}</button> }
         </div>
+        </fieldset>
       </form>
+      }
+      <a routerLink="/employer/manage-jobs" class="mt-5 inline-block text-sm font-semibold text-blue-800">{{ ('← Manage jobs' | t) }}</a>
     </main>
   `,
 })
-export class PostJobComponent {
-  private readonly repository = inject(EMPLOYER_REPOSITORY);
-  private readonly toast = inject(ToastService);
+export class PostJobComponent implements OnInit {
+  protected readonly store = inject(JobEditorStore);
+  protected readonly language=inject(LanguageService);
+  protected readonly employmentType=signal<EmploymentType|null>(null);
+  protected readonly workMode=signal<WorkMode|null>(null);
+  private readonly route = inject(ActivatedRoute);
+  private readonly browserLocation = inject(Location);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly title = signal('');
   protected readonly location = signal('');
-  protected readonly industry = signal('');
+  protected readonly currency = signal('THB');
   protected readonly salaryMin = signal<number | null>(null);
   protected readonly salaryMax = signal<number | null>(null);
   protected readonly description = signal('');
 
+  ngOnInit(): void { void this.load(); }
+
+  protected async load(): Promise<void> {
+    const id = this.route.snapshot.paramMap.get('id');
+    if (!id) return;
+    const job = await this.store.load(id);
+    if (!job) return;
+    this.title.set(job.title); this.description.set(job.description); this.location.set(job.location ?? '');
+    this.salaryMin.set(job.salaryMin ?? null); this.salaryMax.set(job.salaryMax ?? null); this.currency.set(job.salaryCurrency ?? 'THB');
+    this.employmentType.set(job.employmentType??null);this.workMode.set(job.workMode??null);
+  }
+
   protected async save(status: 'ACTIVE' | 'DRAFT'): Promise<void> {
-    try {
-      const job = await firstValueFrom(this.repository.createJob({
+      await this.store.save({
         title: this.title(),
         location: this.location(),
-        industry: this.industry(),
         salaryMin: this.salaryMin(),
         salaryMax: this.salaryMax(),
-        salaryCurrency: 'THB',
+        salaryCurrency: this.currency().trim().toUpperCase(),employmentType:this.employmentType(),workMode:this.workMode(),
         description: this.description(),
-      }));
-      if (status === 'ACTIVE') {
-        await firstValueFrom(this.repository.updateJobStatus(job.id, 'ACTIVE'));
-      }
-      this.toast.success(status === 'ACTIVE' ? 'Job published for job seekers' : 'Job draft created');
-    } catch (error) {
-      this.toast.error(error instanceof Error ? error.message : 'Unable to create job');
-    }
+      }, status === 'ACTIVE');
+      if (this.destroyRef.destroyed) return;
+      const id = this.store.job()?.id;
+      if (id && !this.route.snapshot.paramMap.get('id')) this.browserLocation.replaceState('/employer/jobs/' + id + '/edit');
   }
 }

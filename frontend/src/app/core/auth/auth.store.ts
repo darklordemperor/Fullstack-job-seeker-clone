@@ -1,5 +1,6 @@
 import { computed, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { loginDestination } from './login-destination';
 import { tapResponse } from '@ngrx/operators';
 import { patchState, signalStore, withComputed, withMethods, withState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
@@ -27,10 +28,11 @@ export const AuthStore = signalStore(
     isJobSeeker: computed(() => session.current()?.user.role === 'ROLE_JOB_SEEKER'),
   })),
   withMethods((store, repo = inject(AUTH_REPOSITORY), toast = inject(ToastService), router = inject(Router), session = inject(SessionService)) => {
+    const route = inject(ActivatedRoute, { optional: true });
     const success = (tokens: AuthTokens) => {
       session.accept(tokens);
       patchState(store, { loading: false });
-      void router.navigateByUrl(landingPage(session.current()!.user.role));
+      void router.navigateByUrl(loginDestination(session.current()!.user.role, route?.snapshot.queryParamMap.get('returnUrl') ?? null));
     };
     const failure = () => { patchState(store, { loading: false }); };
     return {

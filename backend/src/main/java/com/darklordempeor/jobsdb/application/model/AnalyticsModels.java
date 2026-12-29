@@ -8,7 +8,7 @@ import java.util.UUID;
 public final class AnalyticsModels {
     private AnalyticsModels() {}
     public record Totals(long applications, long withSubmissionHistory, long reviewed, long hired,
-        long submittedNow, long reviewingNow, long hiredNow, long rejectedNow,
+        long submittedNow, long reviewingNow, long hiredNow, long rejectedNow, long withdrawnNow,
         long hiresWithoutTimestamp, Double averageDays, Double medianDays) {}
     public record Stage(String status, long applications, Double conversionPercent) {}
     public record StatusCount(String status, long applications) {}

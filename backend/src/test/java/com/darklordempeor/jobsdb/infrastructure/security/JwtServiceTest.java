@@ -14,7 +14,8 @@ import static org.mockito.Mockito.*;
 
 class JwtServiceTest {
     private final JpaRefreshTokenRepository tokens = mock(JpaRefreshTokenRepository.class);
-    private final JwtService jwt = new JwtService(new JwtProperties("test", "test-key-for-jwt-validation-at-least-64-characters-long-for-testing-only", 15, 7), tokens);
+    private final com.darklordempeor.jobsdb.application.port.AccountSecurityPort accounts = mock(com.darklordempeor.jobsdb.application.port.AccountSecurityPort.class);
+    private final JwtService jwt = new JwtService(new JwtProperties("test", "test-key-for-jwt-validation-at-least-64-characters-long-for-testing-only", 15, 7), tokens, accounts);
     private final User user = new User(UUID.randomUUID(), "person@example.com", "unused", UserRole.ROLE_JOB_SEEKER, false, Instant.now());
 
     @Test void refreshTokensCannotAuthenticateApiRequests() {
@@ -38,5 +39,12 @@ class JwtServiceTest {
     }
     @Test void tokensAreUniqueEvenWhenIssuedInTheSameSecond() {
         assertThat(jwt.createRefreshToken(user)).isNotEqualTo(jwt.createRefreshToken(user));
+    }
+    @Test void aCredentialVersionChangeInvalidatesBothTokenPurposes() {
+        String access=jwt.createAccessToken(user), refresh=jwt.createRefreshToken(user);
+        when(accounts.sessionVersion(user.id())).thenReturn(1L);
+        assertThatThrownBy(() -> jwt.parse(access)).isInstanceOf(UnauthorizedException.class);
+        assertThatThrownBy(() -> jwt.consumeRefreshToken(refresh)).isInstanceOf(UnauthorizedException.class);
+        assertThat(jwt.parse(jwt.createAccessToken(user)).getSubject()).isEqualTo(user.id().toString());
     }
 }

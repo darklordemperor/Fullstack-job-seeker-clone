@@ -16,10 +16,12 @@ for(const viewport of [{width:320,height:568},{width:768,height:1024},{width:844
       await expect(page.getByLabel('Keyword',{exact:true})).toHaveValue(keyword);
       await expect(page.getByLabel('Location',{exact:true})).toHaveValue('Bangkok');
       await page.getByLabel('Search name',{exact:true}).fill('Bangkok product roles');
+      await page.getByRole('checkbox',{name:'In-app alerts',exact:true}).check();
       await page.getByLabel('Minimum salary',{exact:true}).fill('80000');await page.getByLabel('Maximum salary',{exact:true}).fill('70000');
       await page.getByRole('button',{name:'Save search & enable alerts',exact:true}).click();
       await expect(page.getByRole('alert')).toContainText('Minimum salary cannot exceed');
       await page.getByLabel('Maximum salary',{exact:true}).fill('100000');
+      await page.getByLabel('Currency',{exact:true}).fill('THB');
       await page.route('**/api/job-seeker/saved-searches',async route=>route.request().method()==='POST'?route.fulfill({status:503,contentType:'application/json',body:'{"message":"Unavailable"}'}):route.continue());
       await page.getByRole('button',{name:'Save search & enable alerts',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Please try again');
       await expect(page.getByLabel('Search name',{exact:true})).toHaveValue('Bangkok product roles');await page.unroute('**/api/job-seeker/saved-searches');

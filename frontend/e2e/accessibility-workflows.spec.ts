@@ -16,9 +16,10 @@ for (const [width, height] of [[320, 568], [844, 390], [1440, 900]]) {
     expect(new URL(page.url()).hash).toBe('');
     await page.keyboard.press('Tab');
     await expect(page.getByRole('textbox', { name: 'Job title', exact: true })).toBeFocused();
-    for (const name of ['Job title', 'Location', 'Industry', 'Minimum salary', 'Maximum salary', 'Description']) {
+    for (const name of ['Job title', 'Location', 'Minimum salary', 'Maximum salary', 'Description']) {
       await expect(page.getByLabel(name, { exact: true })).toBeVisible();
     }
+    await expect(page.getByLabel('Industry', { exact: true })).toHaveCount(0);
     const language = page.getByRole('button', { name: 'Choose language' });
     await language.focus(); await page.keyboard.press('Enter');
     await expect(language).toHaveAttribute('aria-expanded', 'true');

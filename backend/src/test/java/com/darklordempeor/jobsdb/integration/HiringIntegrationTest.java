@@ -26,6 +26,52 @@ import static org.assertj.core.api.Assertions.*;
     "uploads.directory=target/integration-uploads"
 })
 class HiringIntegrationTest {
+    @Test void ownedJobEditingAndAdminModerationCompleteTheJobLifecycle() throws Exception {
+        var employer = register("employer"); var stranger = register("employer"); var candidate = register("job-seeker");
+        String id = job(employer, false);
+        String path = "/api/employer/jobs/" + id;
+        assertThat(request("GET", path, null, employer.access()).data().path("status").asText()).isEqualTo("DRAFT");
+        assertThat(request("GET", path, null, stranger.access()).status()).isEqualTo(403);
+        assertThat(request("GET", path, null, candidate.access()).status()).isEqualTo(403);
+        assertThat(request("GET", path, null, null).status()).isEqualTo(401);
+        var edit = Map.of("title", "Updated job", "description", "Updated description", "salaryCurrency", "USD");
+        assertThat(request("PUT", "/api/jobs/" + id, edit, stranger.access()).status()).isEqualTo(403);
+        assertThat(request("PUT", "/api/jobs/" + id, edit, employer.access()).data().path("title").asText()).isEqualTo("Updated job");
+        request("PATCH", "/api/jobs/" + id + "/status", Map.of("status", "ACTIVE"), employer.access());
+        assertThat(request("PUT", "/api/jobs/" + id, edit, employer.access()).data().path("status").asText()).isEqualTo("ACTIVE");
+        var admin = request("POST", "/api/auth/login", Map.of("email", "admin@jobsdb.local", "password", "password"), null).data().path("accessToken").asText();
+        assertThat(request("GET", "/api/admin/jobs/page", null, candidate.access()).status()).isEqualTo(403);
+        assertThat(request("GET", "/api/admin/jobs/page", null, employer.access()).status()).isEqualTo(403);
+        var listing = request("GET", "/api/admin/jobs/page?size=1", null, admin);
+        assertThat(listing.status()).isEqualTo(200); assertThat(listing.data().path("content").size()).isEqualTo(1);
+        assertThat(listing.data().path("content").get(0).propertyNames()).containsExactlyInAnyOrder("id", "title", "companyName", "location", "status", "createdAt");
+        assertThat(request("PATCH", "/api/admin/jobs/" + id + "/close", Map.of(), employer.access()).status()).isEqualTo(403);
+        assertThat(request("PATCH", "/api/admin/jobs/" + id + "/close", Map.of(), admin).status()).isEqualTo(200);
+        assertThat(request("GET", "/api/jobs/" + id, null, null).status()).isEqualTo(404);
+        assertThat(request("POST", "/api/applications", Map.of("jobId", id), candidate.access()).status()).isEqualTo(404);
+        assertThat(request("GET", path, null, employer.access()).data().path("status").asText()).isEqualTo("CLOSED");
+        assertThat(request("PATCH", "/api/admin/jobs/" + UUID.randomUUID() + "/close", Map.of(), admin).status()).isEqualTo(404);
+    }
+    @Test void registrationPersistsNamesInRoleProfiles() throws Exception {
+        for (String role : List.of("job-seeker", "employer")) {
+            String name = role.equals("employer") ? "Flow Test Company" : "Flow Test Candidate";
+            var registered = request("POST", "/api/auth/register/" + role,
+                Map.of("email", "flow-" + UUID.randomUUID() + "@example.com", "password", "TestPassword123!", "displayName", "  " + name + "  "), null);
+            assertThat(registered.status()).isEqualTo(200);
+            String access = registered.data().path("accessToken").asText();
+            var profile = request("GET", "/api/" + role + "/profile", null, access);
+            assertThat(profile.data().path(role.equals("employer") ? "companyName" : "fullName").asText()).isEqualTo(name);
+        }
+    }
+    @Test void profileInitializationFailureRollsBackTheRegisteredAccount() throws Exception {
+        String email = "rollback-registration-" + UUID.randomUUID() + "@example.com";
+        var payload = Map.of("email", email, "password", "TestPassword123!", "displayName", "Rollback Candidate");
+        failAfterWrite("insert into job_seeker_profiles");
+        try { assertThat(request("POST", "/api/auth/register/job-seeker", payload, null).status()).isGreaterThanOrEqualTo(400); }
+        finally { org.mockito.Mockito.reset(jdbc); }
+        assertThat(jdbc.queryForObject("select count(*) from users where email = ?", Long.class, email)).isZero();
+        assertThat(request("POST", "/api/auth/register/job-seeker", payload, null).status()).isEqualTo(200);
+    }
     private static final String RESUMES="/api/job-seeker/resumes";
     @Test void resumeOpenApiDocumentsBinaryDownloadsAndCompactMetadata() throws Exception {
         var spec=request("GET","/api-docs",null,null).body();
@@ -176,7 +222,7 @@ class HiringIntegrationTest {
         assertThat(request("POST",SEARCHES,Map.of("name","Salary","salaryMin",1),candidate.access()).status()).isEqualTo(400);
         var created=request("POST",SEARCHES,Map.of("name"," Java ","query"," Java "),candidate.access());
         assertThat(created.status()).isEqualTo(200);
-        assertThat(created.data().propertyNames()).containsExactlyInAnyOrder("id","name","query","location","salaryMin","salaryMax","currency","enabled","createdAt");
+        assertThat(created.data().propertyNames()).containsExactlyInAnyOrder("id","name","query","location","salaryMin","salaryMax","currency","enabled","createdAt","employmentType","workMode","sort","inAppEnabled","emailEnabled","emailFrequency","version");
         assertThat(created.data().path("name").asText()).isEqualTo("Java");
         String path=SEARCHES+"/"+created.data().path("id").asText();
         assertThat(request("POST",SEARCHES,Map.of("name","Duplicate","query","java"),candidate.access()).status()).isEqualTo(409);
@@ -862,6 +908,64 @@ class HiringIntegrationTest {
         assertThat(specification.body().path("components").path("schemas").path("Profile").path("properties").has("skills")).isTrue();
     }
 
+    @Test void withdrawalRetainsSnapshotCancelsInterviewAndNotifiesOnlyTheEmployer() throws Exception {
+        var candidate=register("job-seeker");var stranger=register("job-seeker");var employer=register("employer");
+        assertThat(uploadResume(candidate,"withdrawal.pdf","application/pdf",pdf("withdrawal-retention")).getStatus()).isEqualTo(200);
+        String jobId=job(employer,true);
+        String id=request("POST","/api/applications",Map.of("jobId",jobId),candidate.access()).data().path("id").asText();
+        String own="/api/applications/"+id;
+        var before=request("GET",own,null,candidate.access()).data();
+        var interview=request("POST","/api/employer/applications/"+id+"/interviews",invitation(java.time.Instant.now().plusSeconds(86400)),employer.access()).data();
+        String interviewId=interview.path("id").asText();
+        assertThat(request("POST",own+"/withdraw",Map.of("expectedStatus","SUBMITTED"),null).status()).isEqualTo(401);
+        assertThat(request("POST",own+"/withdraw",Map.of("expectedStatus","SUBMITTED"),employer.access()).status()).isEqualTo(403);
+        assertThat(request("POST",own+"/withdraw",Map.of("expectedStatus","SUBMITTED"),stranger.access()).status()).isEqualTo(403);
+        assertThat(request("POST",own+"/withdraw",Map.of("expectedStatus","REVIEWING"),candidate.access()).status()).isEqualTo(409);
+        assertThat(request("POST",own+"/withdraw",Map.of("expectedStatus","SUBMITTED"),candidate.access()).status()).isEqualTo(200);
+        var after=request("GET",own,null,candidate.access()).data();
+        assertThat(after.path("application").path("status").asText()).isEqualTo("WITHDRAWN");
+        assertThat(after.path("submission")).isEqualTo(before.path("submission"));
+        assertThat(after.path("resume")).isEqualTo(before.path("resume"));
+        assertThat(after.path("resume").path("fileName").asText()).isEqualTo("withdrawal.pdf");
+        assertThat(downloadResume(employer,"/api/employer/applications/"+id+"/resume").getStatus()).isEqualTo(200);
+        assertThat(after.path("timeline").size()).isEqualTo(2);
+        for(var event:after.path("timeline")) {assertThat(event.path("actorUserId").isNull()).isTrue();assertThat(event.path("internalNote").isNull()).isTrue();}
+        assertThat(request("GET","/api/job-seeker/interviews/"+interviewId,null,candidate.access()).data().path("status").asText()).isEqualTo("CANCELLED");
+        assertThat(request("GET","/api/job-seeker/interviews/"+interviewId+"/history",null,candidate.access()).data().path("totalElements").asInt()).isEqualTo(2);
+        assertThat(inbox(employer).toString()).contains("Application withdrawn","Interview cancelled");
+        assertThat(request("POST",own+"/withdraw",Map.of("expectedStatus","WITHDRAWN"),candidate.access()).status()).isEqualTo(409);
+        assertThat(request("POST","/api/applications",Map.of("jobId",jobId),candidate.access()).status()).isEqualTo(409);
+        assertThat(request("POST","/api/employer/applications/"+id+"/interviews",invitation(java.time.Instant.now().plusSeconds(172800)),employer.access()).status()).isEqualTo(409);
+        var report=request("GET","/api/employer/analytics?jobId="+jobId,null,employer.access()).data();
+        assertThat(report.path("currentStatuses").get(4).path("status").asText()).isEqualTo("WITHDRAWN");
+        assertThat(report.path("currentStatuses").get(4).path("applications").asInt()).isEqualTo(1);
+    }
+    @Test void withdrawalRollsBackStatusAndInterviewWhenNotificationWriteFails() throws Exception {
+        var candidate=register("job-seeker");var employer=register("employer");String jobId=job(employer,true);
+        String id=request("POST","/api/applications",Map.of("jobId",jobId),candidate.access()).data().path("id").asText();
+        var interview=request("POST","/api/employer/applications/"+id+"/interviews",invitation(java.time.Instant.now().plusSeconds(86400)),employer.access()).data();
+        failAfterWrite("insert into notifications");
+        try {assertThat(request("POST","/api/applications/"+id+"/withdraw",Map.of("expectedStatus","SUBMITTED"),candidate.access()).status()).isGreaterThanOrEqualTo(400);}
+        finally {org.mockito.Mockito.reset(jdbc);}
+        var restored=request("GET","/api/applications/"+id,null,candidate.access()).data();
+        assertThat(restored.path("application").path("status").asText()).isEqualTo("SUBMITTED");assertThat(restored.path("timeline").size()).isEqualTo(1);
+        assertThat(request("GET","/api/job-seeker/interviews/"+interview.path("id").asText(),null,candidate.access()).data().path("status").asText()).isEqualTo("PROPOSED");
+    }
+    @Test void concurrentWithdrawalHasOneWinnerAndHiredApplicationsCannotBeWithdrawn() throws Exception {
+        var candidate=register("job-seeker");var employer=register("employer");String jobId=job(employer,true);
+        String id=request("POST","/api/applications",Map.of("jobId",jobId),candidate.access()).data().path("id").asText();
+        try(var executor=java.util.concurrent.Executors.newFixedThreadPool(2)){
+            var tasks=List.<java.util.concurrent.Callable<Integer>>of(
+                ()->request("POST","/api/applications/"+id+"/withdraw",Map.of("expectedStatus","SUBMITTED"),candidate.access()).status(),
+                ()->request("POST","/api/applications/"+id+"/withdraw",Map.of("expectedStatus","SUBMITTED"),candidate.access()).status());
+            var statuses=new ArrayList<Integer>();for(var result:executor.invokeAll(tasks))statuses.add(result.get());assertThat(statuses).containsExactlyInAnyOrder(200,409);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from application_events where application_id=? and to_status='WITHDRAWN'",Long.class,UUID.fromString(id))).isEqualTo(1);
+        String hired=request("POST","/api/applications",Map.of("jobId",job(employer,true)),candidate.access()).data().path("id").asText();
+        request("PATCH","/api/employer/applications/"+hired+"/status",Map.of("expectedStatus","SUBMITTED","status","REVIEWING","reason","Review"),employer.access());
+        request("PATCH","/api/employer/applications/"+hired+"/status",Map.of("expectedStatus","REVIEWING","status","HIRED","reason","Hire"),employer.access());
+        assertThat(request("POST","/api/applications/"+hired+"/withdraw",Map.of("expectedStatus","HIRED"),candidate.access()).status()).isEqualTo(409);
+    }
     private Map<String,Object> completeProfile() {
         var value = new HashMap<String,Object>(profile("Complete profile"));
         value.put("dateOfBirth", "1995-05-12"); value.put("expectedSalaryMin", 50000); value.put("expectedSalaryMax", 80000); value.put("salaryCurrency", "THB");

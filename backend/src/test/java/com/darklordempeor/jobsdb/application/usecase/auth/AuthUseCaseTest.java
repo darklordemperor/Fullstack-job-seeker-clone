@@ -33,12 +33,16 @@ class AuthUseCaseTest {
 	private PasswordHashPort passwordEncoder;
 	@Mock
 	private JwtPort jwt;
+    @Mock private com.darklordempeor.jobsdb.application.port.JobSeekerProfilePort profiles;
+    @Mock private com.darklordempeor.jobsdb.application.port.CompanyPort companies;
+    @Mock private AccountSecurityUseCase accountSecurity;
+    @Mock private com.darklordempeor.jobsdb.application.port.AccountSecurityPort accounts;
 
 	private AuthUseCase useCase;
 
 	@BeforeEach
 	void setUp() {
-		useCase = new AuthUseCase(users, passwordEncoder, jwt);
+		useCase = new AuthUseCase(users, passwordEncoder, jwt, profiles, companies, accountSecurity, accounts);
 	}
 
 	@Test
@@ -54,6 +58,7 @@ class AuthUseCaseTest {
 		ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
 		verify(users).save(captor.capture());
 		User saved = captor.getValue();
+        verify(profiles).initialize(saved.id(), "Seeker");
 		assertThat(saved.id()).isNotNull();
 		assertThat(saved.email()).isEqualTo("seeker@example.com");
 		assertThat(saved.passwordHash()).isEqualTo("encoded");
@@ -79,6 +84,7 @@ class AuthUseCaseTest {
 	void loginReturnsTokensForValidCredentials() {
 		User user = user(false);
 		when(users.findByEmail(user.email())).thenReturn(Optional.of(user));
+        when(accounts.lockUser(user.id())).thenReturn(user);
 		when(passwordEncoder.matches("password", user.passwordHash())).thenReturn(true);
 		when(jwt.createAccessToken(user)).thenReturn("access");
 		when(jwt.createRefreshToken(user)).thenReturn("refresh");
@@ -96,6 +102,7 @@ class AuthUseCaseTest {
 
 		User user = user(false);
 		when(users.findByEmail(user.email())).thenReturn(Optional.of(user));
+        when(accounts.lockUser(user.id())).thenReturn(user);
 		when(passwordEncoder.matches("wrong", user.passwordHash())).thenReturn(false);
 		assertThatThrownBy(() -> useCase.login(new LoginCommand(user.email(), "wrong")))
 				.isInstanceOf(DomainException.class)
@@ -103,6 +110,7 @@ class AuthUseCaseTest {
 
 		User banned = new User(user.id(), "banned@example.com", user.passwordHash(), user.role(), true, user.createdAt());
 		when(users.findByEmail(banned.email())).thenReturn(Optional.of(banned));
+        when(accounts.lockUser(banned.id())).thenReturn(banned);
 		assertThatThrownBy(() -> useCase.login(new LoginCommand(banned.email(), "password")))
 				.isInstanceOf(DomainException.class)
 				.hasMessage("Invalid credentials");

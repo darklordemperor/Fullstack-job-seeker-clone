@@ -14,8 +14,8 @@ for (const [width, height] of viewports) {
       const routes = {
         public: ['/', '/jobs', `/jobs/${fixtures.jobId}`, '/auth/login', '/auth/register-job-seeker', '/auth/register-employer'],
         candidate: ['/job-seeker/resumes', '/job-seeker/saved-searches', '/notifications', '/job-seeker/interviews', '/job-seeker/saved-jobs', '/job-seeker/profile', '/job-seeker/my-applications', '/job-seeker/settings'],
-        employer: ['/notifications', '/employer/interviews', '/employer/dashboard', '/employer/analytics', '/employer/post-job', '/employer/manage-jobs', `/employer/applicants/${fixtures.jobId}`, '/employer/settings'],
-        admin: ['/notifications', '/admin/dashboard', '/admin/users', '/admin/applications'],
+        employer: ['/notifications', '/employer/interviews', '/employer/dashboard', '/employer/analytics', '/employer/post-job', '/employer/manage-jobs', `/employer/jobs/${fixtures.jobId}/edit`, `/employer/applicants/${fixtures.jobId}`, '/employer/settings'],
+        admin: ['/notifications', '/admin/dashboard', '/admin/users', '/admin/jobs', '/admin/applications'],
       }[role];
       const errors: string[] = [];
       page.on('pageerror', error => errors.push(error.message));

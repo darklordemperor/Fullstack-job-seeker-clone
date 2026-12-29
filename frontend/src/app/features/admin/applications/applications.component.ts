@@ -1,3 +1,5 @@
+import { SystemMessagePipe } from '../../../core/i18n/system-message.pipe';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { Component, inject, OnInit, signal } from '@angular/core';
 
 import { firstValueFrom } from 'rxjs';
@@ -6,32 +8,48 @@ import { JobApplication } from '../../../domain/application.model';
 import { PaginationComponent } from '../../../shared/ui/pagination/pagination.component';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { DeleteApplicationDialogComponent } from './delete-application-dialog.component';
+import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 
 @Component({
   selector: 'app-admin-applications',
   standalone: true,
-  imports: [DeleteApplicationDialogComponent, PaginationComponent],
+  imports: [SystemMessagePipe,TranslatePipe,DeleteApplicationDialogComponent, PaginationComponent, SkeletonComponent],
   template: `
     <main class="shell py-8">
       <div>
-        <h1 class="text-2xl font-bold">Application moderation</h1>
-        <p class="mt-2 text-sm text-slate-600">Review submitted applications and record moderation reasons.</p>
+        <h1 class="text-2xl font-bold">{{ ('Application moderation' | t) }}</h1>
+        <p class="mt-2 text-sm text-slate-600">{{ ('Review submitted applications and record moderation reasons.' | t) }}</p>
       </div>
-      @if (loading()) { <p class="mt-6" role="status">Loading applications…</p> }
-      @if (error()) { <p class="mt-6 text-red-700" role="alert">{{ error() }} <button (click)="load()" class="underline">Retry</button></p> }
-      @if (!loading() && !error() && applications().length === 0) { <p class="mt-6">No applications on this page.</p> }
-      <section class="mt-6 card-surface divide-y divide-slate-100">
-        @for (application of applications(); track application.id) {
-          <article class="flex flex-wrap items-center justify-between gap-4 p-5">
-            <div>
-              <p class="font-semibold">{{ application.jobTitle }}</p>
-              <p class="mt-1 text-sm text-slate-600">{{ application.companyName }} · {{ application.status }}</p>
-              <p class="mt-2 text-xs text-slate-500">{{ application.applicantName }} · {{ application.applicantEmail }}</p>
+      @if (error()) { <p class="mt-6 text-red-700" role="alert">{{ (error() | systemMessage) }} <button (click)="load()" class="underline">{{ ('Retry' | t) }}</button></p> }
+      @if (loading()) {
+        <p class="sr-only" role="status">{{ ('Loading applications…' | t) }}</p>
+        <div aria-hidden="true" class="mt-6 card-surface divide-y divide-slate-100">
+          @for (row of [1, 2, 3, 4, 5]; track row) {
+            <div class="flex flex-wrap items-center justify-between gap-4 p-5">
+              <div class="flex-1 space-y-2">
+                <app-skeleton [height]="18" width="46%" />
+                <app-skeleton [height]="14" width="38%" />
+                <app-skeleton [height]="12" width="52%" />
+              </div>
+              <app-skeleton [height]="38" width="144px" />
             </div>
-            <button type="button" class="rounded border border-red-200 px-4 py-2 text-sm font-semibold text-red-600" (click)="selected.set(application)">Delete with reason</button>
-          </article>
-        }
-      </section>
+          }
+        </div>
+      } @else {
+        @if (!error() && applications().length === 0) { <p class="mt-6">{{ ('No applications on this page.' | t) }}</p> }
+        <section class="mt-6 card-surface divide-y divide-slate-100">
+          @for (application of applications(); track application.id) {
+            <article class="flex flex-wrap items-center justify-between gap-4 p-5">
+              <div>
+                <p class="font-semibold">{{ application.jobTitle }}</p>
+                <p class="mt-1 text-sm text-slate-600">{{ application.companyName }} · {{ (application.status | t) }}</p>
+                <p class="mt-2 text-xs text-slate-500">{{ application.applicantName }} · {{ application.applicantEmail }}</p>
+              </div>
+              <button type="button" class="rounded border border-red-200 px-4 py-2 text-sm font-semibold text-red-600" (click)="selected.set(application)">{{ ('Delete with reason' | t) }}</button>
+            </article>
+          }
+        </section>
+      }
       <div class="mt-5">
         <app-pagination [page]="page()" [totalPages]="totalPages()" (pageChange)="load($event)" />
       </div>

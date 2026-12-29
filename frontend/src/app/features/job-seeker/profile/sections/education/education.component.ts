@@ -1,12 +1,13 @@
+import { TranslatePipe } from '../../../../../core/i18n/translate.pipe';
 import { Component, input } from '@angular/core';
 import { Education } from '../../../../../domain/job-seeker-profile.model';
 
-@Component({
+@Component({imports:[TranslatePipe],
   selector: 'app-education-section',
   standalone: true,
   template: `
     <section>
-      <h2 class="mb-4 text-xl font-bold">Education</h2>
+      <h2 class="mb-4 text-xl font-bold">{{ ('Education' | t) }}</h2>
       @for (item of educations(); track item.institution) {
         <article class="card-surface p-5">
           <h3 class="font-bold">{{ item.degree }}</h3>

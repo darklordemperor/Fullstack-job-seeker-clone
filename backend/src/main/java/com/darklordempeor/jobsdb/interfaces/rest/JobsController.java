@@ -25,13 +25,18 @@ public class JobsController {
 	}
 
 	@GetMapping
-    @io.swagger.v3.oas.annotations.Operation(summary="Browse active jobs", description="Case-insensitive title/description substring search and location filter. Zero-based page; size clamped to 1..8. Includes companyName and applicants count.")
+    @io.swagger.v3.oas.annotations.Operation(summary="Browse active jobs", description="Literal case-insensitive keyword/location; inclusive salary overlap and optional currency/employmentType/workMode. sort: NEWEST (default), OLDEST, SALARY_HIGH or SALARY_LOW. Salary bounds/sorting require currency; salary sorting uses advertised minimum with undisclosed minima last. Stable UUID tie-breaker; zero-based page, size 1..8. Invalid criteria return 400.")
 	public ApiResponse<PagedResponse<JobResponse>> list(
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "8") int size,
 			@RequestParam(required = false) String q,
-			@RequestParam(required = false) String location) {
-		var result = jobs.browse(page, size, q, location);
+			@RequestParam(required = false) String location,
+            @RequestParam(required=false) Integer salaryMin,@RequestParam(required=false) Integer salaryMax,
+            @RequestParam(required=false) String currency,
+            @RequestParam(required=false) com.darklordempeor.jobsdb.domain.model.EmploymentType employmentType,
+            @RequestParam(required=false) com.darklordempeor.jobsdb.domain.model.WorkMode workMode,
+            @RequestParam(defaultValue="NEWEST") com.darklordempeor.jobsdb.domain.model.JobSort sort) {
+		var result = jobs.browse(page, size,new com.darklordempeor.jobsdb.domain.model.JobCriteria(q,location,salaryMin,salaryMax,currency,employmentType,workMode,sort));
 		return ApiResponse.success(new PagedResponse<>(mapper.toResponses(result.content()), result.totalElements(), result.totalPages(), result.page()), "Jobs loaded");
 	}
 

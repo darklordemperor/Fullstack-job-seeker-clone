@@ -1,12 +1,13 @@
+import { TranslatePipe } from '../../../../../core/i18n/translate.pipe';
 import { Component, input } from '@angular/core';
 import { WorkExperience } from '../../../../../domain/job-seeker-profile.model';
 
-@Component({
+@Component({imports:[TranslatePipe],
   selector: 'app-work-experience',
   standalone: true,
   template: `
     <section>
-      <h2 class="mb-4 text-xl font-bold">Work experience</h2>
+      <h2 class="mb-4 text-xl font-bold">{{ ('Work experience' | t) }}</h2>
       <div class="grid gap-4">
         @for (item of experiences(); track item.company + item.title) {
           <article class="card-surface p-5">

@@ -11,6 +11,8 @@ public interface JobRepository {
 	Optional<Job> findById(UUID id);
 	List<Job> findAllPublic(int page, int size, String query, String location);
 	long countPublic(String query, String location);
+    List<Job> search(com.darklordempeor.jobsdb.domain.model.JobCriteria criteria,int page,int size);
+    long countMatching(com.darklordempeor.jobsdb.domain.model.JobCriteria criteria);
 	List<Job> findByEmployerId(UUID employerId);
 	long count();
 	long countActive();

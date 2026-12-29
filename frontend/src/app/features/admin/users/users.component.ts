@@ -1,3 +1,5 @@
+import { SystemMessagePipe } from '../../../core/i18n/system-message.pipe';
+import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -6,36 +8,51 @@ import { User } from '../../../domain/user.model';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { BanDialogComponent } from './ban-dialog/ban-dialog.component';
 import { PaginationComponent } from '../../../shared/ui/pagination/pagination.component';
+import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 
 @Component({
   selector: 'app-users',
   standalone: true,
-  imports: [BanDialogComponent, PaginationComponent],
+  imports: [SystemMessagePipe,TranslatePipe,BanDialogComponent, PaginationComponent, SkeletonComponent],
   template: `
     <main class="shell py-8">
-      <h1 class="text-2xl font-bold">Users</h1>
-      @if (loading()) { <p class="mt-6" role="status">Loading users…</p> }
-      @if (error()) { <p class="mt-6 text-red-700" role="alert">{{ error() }} <button (click)="loadUsers()" class="underline">Retry</button></p> }
-      @if (!loading() && !error() && users().length === 0) { <p class="mt-6">No users on this page.</p> }
-      <section class="mt-6 card-surface divide-y divide-slate-100">
-        @for (user of users(); track user.id) {
-          <div class="flex flex-col items-start justify-between gap-3 p-5 sm:flex-row sm:items-center">
-            <div class="min-w-0">
-              <p class="break-all font-semibold">{{ user.email }}</p>
-              <p class="mt-1 text-xs text-slate-500">{{ user.role }}</p>
+      <h1 class="text-2xl font-bold">{{ ('Users' | t) }}</h1>
+      @if (error()) { <p class="mt-6 text-red-700" role="alert">{{ (error() | systemMessage) }} <button (click)="loadUsers()" class="underline">{{ ('Retry' | t) }}</button></p> }
+      @if (loading()) {
+        <p class="sr-only" role="status">{{ ('Loading users…' | t) }}</p>
+        <section class="mt-6 card-surface divide-y divide-slate-100">
+          @for (row of [1, 2, 3, 4, 5]; track row) {
+            <div class="flex flex-col items-start justify-between gap-3 p-5 sm:flex-row sm:items-center">
+              <div class="flex-1 space-y-2 w-full">
+                <app-skeleton [height]="18" width="46%" />
+                <app-skeleton [height]="14" width="22%" />
+              </div>
+              <app-skeleton [height]="38" width="84px" />
             </div>
-            <div class="flex shrink-0 items-center gap-3">
-              @if (isCurrentUser(user)) {
-                <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#174ea6]">Current admin</span>
-              } @else if (user.banned) {
-                <button type="button" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold" (click)="unban(user)">Unban</button>
-              } @else {
-                <button type="button" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold" (click)="selected.set(user)">Ban</button>
-              }
+          }
+        </section>
+      } @else {
+        @if (!error() && users().length === 0) { <p class="mt-6">{{ ('No users on this page.' | t) }}</p> }
+        <section class="mt-6 card-surface divide-y divide-slate-100">
+          @for (user of users(); track user.id) {
+            <div class="flex flex-col items-start justify-between gap-3 p-5 sm:flex-row sm:items-center">
+              <div class="min-w-0">
+                <p class="break-all font-semibold">{{ user.email }}</p>
+                <p class="mt-1 text-xs text-slate-500">{{ (user.role | t) }}</p>
+              </div>
+              <div class="flex shrink-0 items-center gap-3">
+                @if (isCurrentUser(user)) {
+                  <span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#174ea6]">{{ ('Current admin' | t) }}</span>
+                } @else if (user.banned) {
+                  <button type="button" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold" (click)="unban(user)">{{ ('Unban' | t) }}</button>
+                } @else {
+                  <button type="button" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold" (click)="selected.set(user)">{{ ('Ban' | t) }}</button>
+                }
+              </div>
             </div>
-          </div>
-        }
-      </section>
+          }
+        </section>
+      }
       <app-pagination [page]="page()" [totalPages]="totalPages()" (pageChange)="loadUsers($event)" />
       <app-ban-dialog [open]="!!selected()" (closed)="selected.set(null)" (confirmed)="ban($event)" />
     </main>

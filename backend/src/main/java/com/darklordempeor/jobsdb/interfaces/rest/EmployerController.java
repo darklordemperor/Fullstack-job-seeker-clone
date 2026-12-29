@@ -65,4 +65,10 @@ public class EmployerController {
 		return ApiResponse.success(data, "Employer jobs loaded");
 	}
 
+    @GetMapping("/api/employer/jobs/{id}")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Load an owned job for editing, including drafts and closed jobs")
+    public ApiResponse<JobResponse> job(Principal principal, @PathVariable UUID id) {
+        return ApiResponse.success(mapper.toResponse(employer.employerJob(UUID.fromString(principal.getName()), id)), "Job loaded");
+    }
+
 }

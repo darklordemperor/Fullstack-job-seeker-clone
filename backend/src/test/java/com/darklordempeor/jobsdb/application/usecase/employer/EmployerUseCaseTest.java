@@ -27,12 +27,20 @@ class EmployerUseCaseTest {
 	@Mock
 	private JobRepository jobs;
     @Mock private com.darklordempeor.jobsdb.application.port.CompanyPort hiring;
+    @Mock private com.darklordempeor.jobsdb.application.port.SavedSearchPort searches;
 	private EmployerUseCase useCase;
 
 	@BeforeEach
 	void setUp() {
-		useCase = new EmployerUseCase(jobs, hiring, new JobEnrichment(ids -> java.util.Map.of()), org.mockito.Mockito.mock(com.darklordempeor.jobsdb.application.port.SavedSearchPort.class));
+		useCase = new EmployerUseCase(jobs, hiring, new JobEnrichment(ids -> java.util.Map.of()), searches);
 	}
+    @Test void notifiesFollowersOnlyWhenTheSharedPublicationClaimWins() {
+        UUID employer=UUID.randomUUID();Job draft=job(employer,JobStatus.DRAFT);
+        when(jobs.findById(draft.id())).thenReturn(Optional.of(draft));when(jobs.save(org.mockito.ArgumentMatchers.any())).thenAnswer(call->call.getArgument(0));
+        when(searches.publishFirst(org.mockito.ArgumentMatchers.any())).thenReturn(true,false);
+        useCase.updateStatus(employer,draft.id(),JobStatus.ACTIVE);useCase.updateStatus(employer,draft.id(),JobStatus.ACTIVE);
+        org.mockito.Mockito.verify(hiring,org.mockito.Mockito.times(1)).publishFollowedJob(org.mockito.ArgumentMatchers.argThat(value->value.id().equals(draft.id())));
+    }
 
 	@Test
 	void profileMethodsReturnUserData() {

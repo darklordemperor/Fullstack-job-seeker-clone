@@ -22,8 +22,8 @@ test('keyboard sign-in, mobile navigation and logout', async ({ page, fixtures }
 });
 
 test('candidate save, application and employer review persist with private notes', async ({ browser, fixtures, request }) => {
-  // Later submissions move the original candidate off page one. Review must use
-  // the stable application deep link, independent of worker/test execution order.
+  // Other workflows move both applicant and candidate records off page one.
+  // Both views use the stable application deep link, independent of test order.
   for (let index = 0; index < 8; index++) {
     const tokens = await api(request, 'POST', '/auth/register/job-seeker', {
       email: `pagination-${randomUUID()}@example.com`, password: 'TestPassword123!', displayName: 'Pagination candidate',
@@ -54,8 +54,8 @@ test('candidate save, application and employer review persist with private notes
     const own = await api(request, 'GET', `/applications/${fixtures.applicationId}`, undefined, fixtures.candidate.tokens);
     expect(own.application.status).toBe('REVIEWING');
     expect(JSON.stringify(own)).not.toContain('Private browser review note');
-    await candidate.goto('http://127.0.0.1:4207/job-seeker/my-applications');
-    await expect(candidate.getByText('REVIEWING', { exact: true })).toBeVisible();
+    await candidate.goto(`http://127.0.0.1:4207/job-seeker/my-applications?applicationId=${fixtures.applicationId}`);
+    await expect(candidate.getByRole('region', { name: 'Application from notification', exact: true })).toContainText('REVIEWING');
   } finally { await candidateContext.close(); await employerContext.close(); }
 });
 

@@ -9,6 +9,7 @@ import { Job } from '../domain/job.model';
 import { sampleJobs } from './sample-data';
 import { PagedResponse } from '../domain/page.model';
 import { JobApplication, ApplicationStatus } from '../domain/application.model';
+import { jobRequest } from './mappers/job.mapper';
 import { ApplicationDetail, EmployerStats } from '../domain/hiring.model';
 
 @Injectable({ providedIn: 'root' })
@@ -30,9 +31,17 @@ export class EmployerRepository implements EmployerRepositoryPort {
   }
 
   createJob(job: Partial<Job>): Observable<Job> {
-    return this.http.post<ApiResponse<Job>>(`${this.apiUrl}/jobs`, job).pipe(
+    return this.http.post<ApiResponse<Job>>(`${this.apiUrl}/jobs`, jobRequest(job)).pipe(
       map((response) => response.data),
     );
+  }
+
+  job(id: string): Observable<Job> {
+    return this.http.get<ApiResponse<Job>>(`${this.apiUrl}/employer/jobs/${id}`).pipe(map(response => response.data));
+  }
+
+  updateJob(id: string, job: Partial<Job>): Observable<Job> {
+    return this.http.put<ApiResponse<Job>>(`${this.apiUrl}/jobs/${id}`, jobRequest(job)).pipe(map(response => response.data));
   }
 
   updateJobStatus(id: string, status: Job['status']): Observable<Job> {

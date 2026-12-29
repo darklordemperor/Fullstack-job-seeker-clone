@@ -4,6 +4,8 @@ A full-stack JobsDB-style job marketplace with separate workflows for job seeker
 
 See the [frontend guide](frontend/README.md) for Angular development and the [contract index](contracts/README.md) for feature specifications, architecture and verification guides.
 
+The web interface supports English and Thai across public search, candidate workspaces, employer hiring tools and administration. Switching language preserves current form input; dates, numeric presentation, statuses and system feedback follow the selection. Names and user-written content keep their original text. See [Thai localization](contracts/THAI_LOCALIZATION.md) for formatting, fallback behavior and verification, and the [ten-feature roadmap](contracts/FEATURE_ROADMAP.md) for the complete feature checklist.
+
 ## Repository Map
 
 ```text
@@ -47,7 +49,7 @@ backend/src/main/java/com/darklordempeor/jobsdb/
 |-- application/
 |   |-- model/               commands, results, hiring projections and snapshots
 |   |-- port/                focused persistence, password, token and storage contracts
-|   `-- usecase/             auth, admin, employer, job-seeker, interview and notification workflows
+|   `-- usecase/             auth, admin, employer, job-seeker, interview, messaging and notification workflows
 |-- infrastructure/
 |   |-- persistence/
 |   |   |-- entity/          JPA entities
@@ -79,7 +81,14 @@ backend/src/main/resources/
     |-- V8__in_app_notifications.sql
     |-- V9__saved_searches.sql
     |-- V10__private_resume_versions.sql
-    `-- V11__interview_scorecards.sql
+    |-- V11__interview_scorecards.sql
+    |-- V12__account_security_and_mail_outbox.sql
+    |-- V13__application_withdrawal.sql
+    |-- V14__advanced_job_search.sql
+    |-- V15__saved_search_preferences_and_email.sql
+    |-- V16__company_following.sql
+    |-- V17__candidate_discovery_index.sql
+    `-- V18__application_messaging.sql
 ```
 
 Private résumé bytes are stored in PostgreSQL through `ResumePort`; `/uploads/**` serves profile images only. Hiring analytics reads the existing schema and adds no migration.
@@ -158,7 +167,7 @@ frontend/src/app/
 |   |-- di/                  repository tokens, live adapter bindings and use-case factories
 |   |-- auth/                auth service, SignalStore, and role guard
 |   |-- http/                functional JWT and error interceptors
-|   |-- i18n/                language service
+|   |-- i18n/                EN/TH catalogs, preference service and locale presentation pipes
 |   |-- notifications/       session-scoped inbox state and unread badge
 |   `-- layout/              shell, navbar, sidebar, and footer
 |-- application/use-cases/   framework-independent workflow logic
@@ -166,11 +175,13 @@ frontend/src/app/
 |-- domain/                  models, transition rules and repository interfaces
 |-- features/
 |   |-- home/                public landing/search entry
-|   |-- auth/                login and registration
+|   |-- auth/                login, registration, verification and password recovery/security
 |   |-- jobs/                public job list, filters, and details
-|   |-- job-seeker/          profile/work history, avatars, private résumés, saved jobs/searches, applications and settings
-|   |-- employer/            dashboard, hiring analytics, post/manage jobs, applicants, interview scorecards, settings
+|   |-- companies/           public directory/profile/jobs and private candidate follows
+|   |-- job-seeker/          profile/work history, avatars, résumés, saved jobs/searches, recommendations, applications and settings
+|   |-- employer/            dashboard, opt-in candidate discovery, analytics, jobs, applicants, scorecards, settings
 |   |-- interviews/          shared candidate/employer schedules, outcomes and history
+|   |-- messages/            shared participant-scoped application conversations and retry drafts
 |   |-- notifications/       private inbox, unread filtering and record links
 |   `-- admin/               dashboard, users, bans, application moderation
 `-- shared/
@@ -185,6 +196,8 @@ flowchart TD
     Root["/"] --> Home["home"]
     Root --> Jobs["jobs"]
     Jobs --> JobDetail["jobs/:id"]
+    Root --> Companies["companies"]
+    Companies --> CompanyDetail["companies/:id"]
 
     Root --> Auth["auth"]
     Auth --> Login["login"]
@@ -198,6 +211,9 @@ flowchart TD
     Seeker --> SeekerApplications["my-applications"]
     Seeker --> SeekerSavedJobs["saved-jobs"]
     Seeker --> SeekerSavedSearches["saved-searches"]
+    Seeker --> SeekerFollowing["following"]
+    Seeker --> SeekerRecommendations["recommendations"]
+    Seeker --> SeekerMessages["messages?applicationId=..."]
     Seeker --> SeekerResumes["resumes"]
     Seeker --> SeekerInterviews["interviews"]
     Seeker --> SeekerSettings["settings"]
@@ -205,8 +221,11 @@ flowchart TD
     Root --> Employer["employer<br/>ROLE_EMPLOYER"]
     Employer --> EmployerDashboard["dashboard"]
     Employer --> EmployerAnalytics["analytics"]
+    Employer --> Candidates["candidates<br/>opt-in discovery"]
+    Employer --> EmployerMessages["messages?applicationId=..."]
     Employer --> PostJob["post-job"]
     Employer --> ManageJobs["manage-jobs"]
+    Employer --> EditJob["jobs/:id/edit"]
     Employer --> Applicants["applicants/:id"]
     Employer --> EmployerInterviews["interviews"]
     Employer --> EmployerScorecard["interviews/:id/scorecard"]
@@ -215,6 +234,7 @@ flowchart TD
     Root --> Admin["admin<br/>ROLE_ADMIN"]
     Admin --> AdminDashboard["dashboard"]
     Admin --> Users["users"]
+    Admin --> AdminJobs["jobs"]
     Admin --> AdminApplications["applications"]
 ```
 
@@ -238,9 +258,10 @@ flowchart LR
 
 ### Public And Authentication
 
-- Browse active jobs with pagination and keyword or location filtering.
+- Browse active jobs with pagination, keyword/location, salary/currency, employment type and work-mode filters; sort by date or advertised minimum salary.
 - View public job detail pages.
 - Register as a job seeker or employer.
+- Registration saves the entered candidate/company name in the corresponding profile in the same transaction. Sign-in and registration preserve a safe, role-appropriate return URL.
 - Log in with stateless access tokens, single-use refresh-token rotation, and logout revocation.
 - Search from the home page and share job filters through URL query parameters.
 - Live API failures show errors; sample data is never substituted for a failed request. Optional sample mode is disabled by default.
@@ -253,14 +274,20 @@ flowchart LR
 - Apply to active jobs, save/unsave jobs, and follow a paginated application history.
 - Preserve the profile details submitted with each application, even after later profile edits.
 - Manage up to ten private PDF résumé versions (5 MiB each), select one for future applications and retain the exact submitted PDF. Referenced versions cannot be deleted.
-- Save up to twenty searches with keyword, location and salary criteria, browse current matches and pause/resume first-publication in-app alerts without historical backfill.
+- Save/edit up to twenty searches with all public criteria and result order. Choose in-app alerts or verified-email delivery (immediate, daily or weekly), with pause/resume and no historical backfill.
 - Accept or decline interview proposals, cancel meetings, view schedule history and download confirmed meetings as calendar files.
-- Save contact and opt-in preferences. Profile discovery and recommendation delivery are not available yet; the settings screen makes this explicit.
+- Save contact and opt-in preferences. Profile discovery defaults off; explicitly enable it to share only display name, location, summary and skill names with employers. Saving it off withdraws discovery access.
+- Enable private in-app job recommendations based on saved skill keywords, location and same-currency salary overlap. Cards explain the rule score; closed, banned-employer and already-applied jobs are excluded. See [Job recommendations](contracts/JOB_RECOMMENDATIONS.md).
+- Exchange private plain-text messages with the job employer from an application. Conversations have paged history, explicit read controls and safe retries; terminal applications keep read-only history. See [Application messaging](contracts/APPLICATION_MESSAGING.md).
 
 ### Employer
 
 - Edit company profile settings.
+- Search opted-in candidates by name/keyword, location and skill, with fresh consent checks and no access to private contact or résumé fields. See [Candidate discovery](contracts/CANDIDATE_DISCOVERY.md).
+- Message candidates only through applications to owned jobs. Generic in-app alerts link to the conversation without including message text.
+- Public company directory and profiles show published employers and active jobs. Candidates can follow companies and explicitly enable future first-publication in-app alerts; see [Company following](contracts/COMPANY_FOLLOWING.md).
 - Create, update, publish, close, and review owned jobs.
+- Open **Manage jobs → Edit job** to edit drafts, active or closed listings. Saves preserve publication status. Publication retries reuse the saved draft, and pending writes disable repeat submissions. The form exposes only fields supported by the API; industry is not collected.
 - Review a paginated applicant pipeline with stage filters, submitted-profile snapshots, and private notes.
 - Move applicants from Submitted to Reviewing or Rejected, then from Reviewing to Hired or Rejected, with concurrency protection and status history.
 - View dashboard counts derived from owned jobs and applications.
@@ -274,6 +301,7 @@ flowchart LR
 - Page through users, ban users with an audited reason, and lift bans.
 - Page through applications and delete them with a persisted audit reason.
 - Close jobs.
+- Review the paginated **Job moderation** page at `/admin/jobs` and confirm closure. Existing applications remain; new applications stop.
 
 ### In-App Notifications
 
@@ -368,14 +396,23 @@ Flyway creates:
 | Area | Endpoints |
 | --- | --- |
 | Authentication | `POST /api/auth/register/job-seeker`, `POST /api/auth/register/employer`, `POST /api/auth/login`, `POST /api/auth/refresh-token`, `POST /api/auth/logout` |
+| Account security | `GET /api/account/security`, `POST /api/account/verification`, `POST /api/auth/verify-email`, `POST /api/auth/password/request`, `POST /api/auth/password/reset`, `POST /api/account/password` |
+| Application withdrawal | `POST /api/applications/{id}/withdraw` |
 | Public jobs | `GET /api/jobs`, `GET /api/jobs/{id}` |
+| Public companies | `GET /api/companies`, `GET /api/companies/{id}`, `GET /api/companies/{id}/jobs` |
+| Company following | `GET/PUT/DELETE /api/job-seeker/companies/{id}/follow`, `GET /api/job-seeker/following` |
 | Candidate profile/settings | `GET/PUT /api/job-seeker/profile`, `POST /api/job-seeker/profile/image`, `GET/PUT /api/job-seeker/settings` |
 | Applications | `POST /api/applications`, `GET /api/applications/my/page`, `GET /api/applications/{applicationId}` |
 | Saved jobs | `GET /api/job-seeker/saved-jobs/page`, `PUT/DELETE /api/job-seeker/saved-jobs/{jobId}`, `GET /api/job-seeker/jobs/{jobId}/state` |
 | Saved searches | `GET/POST /api/job-seeker/saved-searches`, `PATCH/DELETE /api/job-seeker/saved-searches/{searchId}`, `GET /api/job-seeker/saved-searches/{searchId}/jobs` |
 | Private résumés | `GET/POST /api/job-seeker/resumes`, selection/deletion under `/api/job-seeker/resumes`, authenticated file and application attachment downloads |
 | Employer profile/dashboard | `GET/PUT /api/employer/profile`, `GET /api/employer/stats`, `GET /api/employer/analytics` |
+| Candidate discovery | `GET /api/employer/candidates?q=&location=&skill=&page=&size=`, `GET /api/employer/candidates/{id}`; employer-only safe fields |
+| Job recommendations | `GET /api/job-seeker/recommendations?page=&size=`; own opt-in, current profile and explainable rule scores |
+| Application messages | Candidate/employer `GET /api/{role}/messages`, `GET/POST /api/{role}/applications/{id}/messages`, `PUT /api/{role}/applications/{id}/messages/read`; role is `job-seeker` or `employer` |
 | Employer jobs | `POST /api/jobs`, `PUT /api/jobs/{id}`, `PATCH /api/jobs/{id}/status`, `GET /api/employer/jobs` |
+| Owned job editor | `GET /api/employer/jobs/{id}` includes drafts/closed jobs and requires employer ownership |
+| Admin job moderation | `GET /api/admin/jobs/page`, `PATCH /api/admin/jobs/{id}/close` |
 | Applicant review | `GET /api/employer/jobs/{jobId}/applicants/page`, `GET /api/employer/applications/{applicationId}`, `PATCH /api/employer/applications/{applicationId}/status` |
 | Interviews | Candidate/employer list, detail, history and calendar routes under `/api/job-seeker/interviews` and `/api/employer/interviews`; proposals at `POST /api/employer/applications/{applicationId}/interviews` |
 | Private scorecards | `GET/PUT /api/employer/interviews/{interviewId}/scorecard`, `POST .../scorecard/finalize`, `GET .../scorecard/history` |
@@ -453,6 +490,8 @@ Current boundaries: submitted external résumé/avatar URLs are preserved, but t
 
 ## Feature Contracts
 
+See [Flow completion verification](contracts/FLOW_COMPLETION.md) for the 2026-11-29 registration, job editor, sign-in return and admin moderation changes.
+
 The linked release and QA reports describe their dated runs. Their recorded results do not establish the state of a currently running stack or a new checkout.
 
 ### Interview Scheduling and Lifecycle
@@ -463,10 +502,16 @@ Employers can record completed/no-show outcomes after an interview ends and sche
 
 The authenticated notification bell opens a private inbox for job matches, application and interview updates. Filter unread items, mark them read and open the linked job, application or interview. Events are stored with the triggering workflow transaction; internal hiring notes stay private. See [In-app notifications](contracts/NOTIFICATIONS.md) for endpoints and verification. Email and push delivery are outside this feature.
 
-Candidates can save keyword, location and salary criteria, view current matching jobs and pause/resume in-app job alerts. First publication delivers one alert per candidate/job even when several searches match. Existing public search contracts remain unchanged. See [Saved searches and alerts](contracts/SAVED_SEARCHES.md) for V9 schema, matching rules, API examples and verification.
+Candidates can filter public jobs by keyword, location, salary range/currency, employment type and work mode, then sort by date or advertised minimum salary. Filters survive URL reloads and carry into saved searches with the same matching rules. First publication delivers one in-app alert per candidate/job even when several searches match. See [Advanced job search](contracts/ADVANCED_JOB_SEARCH.md) for V14 fields and [Saved searches and alerts](contracts/SAVED_SEARCHES.md) for matching and delivery rules.
+
+Saved searches support versioned editing and explicit alert channels. New UI forms leave both channels off until selected; existing in-app choices remain intact. Verified email can receive immediate messages, daily digests at the next UTC midnight or weekly digests at the next Monday UTC midnight, through the configured SMTP queue. Unsent old sources are cancelled on changes/pause, and delivery rechecks current consent. See [Saved-search preferences](contracts/SAVED_SEARCH_PREFERENCES.md) for V15, stale-edit recovery and delivery boundaries.
 
 Candidates can upload private PDF résumé versions and choose one for future applications. Each submission preserves that exact PDF; employers download it through ownership-checked API routes. Unused versions can be deleted, while submitted attachments are retained. Existing external résumé links remain supported. See [Private résumé versions](contracts/RESUME_VERSIONS.md) for limits, V10 schema, API contracts and verification.
 
 Employers can record private interview scorecards with three ratings, evidence notes and a recommendation. Draft revisions are retained, stale saves cannot overwrite other changes, and completed interviews can receive an immutable final assessment. Feedback never changes application status or sends candidate notifications. See [Interview scorecards](contracts/SCORECARDS.md) for V11 schema, API contracts and verification.
 
-Employer dashboards link to date-filtered hiring analytics: recorded application funnels, conversion rates, current statuses and average/median time-to-hire. Filters select a UTC submission cohort and optionally one owned job. Missing historical timestamps are disclosed and excluded from duration calculations. See [Hiring analytics](contracts/HIRING_ANALYTICS.md) for metric definitions, privacy boundaries and verification. This feature uses the existing V11 schema.
+Employer dashboards link to date-filtered hiring analytics: recorded application funnels, conversion rates, current statuses and average/median time-to-hire. Filters select a UTC submission cohort and optionally one owned job. Missing historical timestamps are disclosed and excluded from duration calculations. Current status counts include withdrawn applications. See [Hiring analytics](contracts/HIRING_ANALYTICS.md) for metric definitions, privacy boundaries and verification.
+
+Account security provides registration email verification, resend/delivery status, forgotten-password recovery and authenticated password changes. Successful password changes invalidate all previous sessions. SMTP delivery is queued and disabled until configured; local development can capture emails with the optional Mailpit Compose profile. See [Account security](contracts/ACCOUNT_SECURITY.md) for setup, token rules and V12 schema.
+
+Candidates can withdraw submitted or reviewing applications after confirmation. Submitted snapshots and résumé attachments remain available; active interviews are cancelled with revision history and the employer receives in-app alerts. Withdrawal is terminal and does not allow reapplication. See [Application withdrawal](contracts/APPLICATION_WITHDRAWAL.md) for V13 rules and [Feature roadmap](contracts/FEATURE_ROADMAP.md) for the completed ten-feature checklist and local verification. These source changes do not imply that an existing deployed database has been upgraded.

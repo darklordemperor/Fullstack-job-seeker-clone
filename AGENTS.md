@@ -66,14 +66,22 @@ Hiring workflow rules:
 
 - Employer applicant APIs enforce job ownership; `/applicants/page` supports status filtering and pagination. The legacy list returns the first 50.
 - Applications capture the submitted profile and an initial event transactionally. Do not substitute the current profile for missing legacy snapshots.
+- Candidate withdrawal uses V13 and the shared application lock. Only SUBMITTED/REVIEWING may become terminal WITHDRAWN; preserve snapshots and résumé references, cancel active interviews with revisions and notify the employer in the same transaction. Keep analytics current-status counts inclusive of WITHDRAWN. See `contracts/APPLICATION_WITHDRAWAL.md`.
 - Status transitions compare expected status and record internal notes; candidate responses must not reveal notes or actor identifiers.
 - Refresh tokens are purpose-bound, hashed in PostgreSQL, rotated once, and revocable through logout. Never accept a refresh token as an API bearer token.
+- Account actions and queued SMTP use Flyway V12. Keep verification/recovery tokens purpose-bound, hashed, expiring and single-use. Password changes revoke both token purposes through credential versions; preserve user-row locking. New BCrypt passwords require at least 8 characters and at most 72 UTF-8 bytes. Outbox bodies are private and scrubbed on delivery/expiry; see `contracts/ACCOUNT_SECURITY.md`.
 - New schema is in Flyway V5. Keep the documented contracts in `contracts/HIRING_WORKFLOWS.md` aligned with code and tests.
 - In-app notifications use additive Flyway V8 and join the triggering workflow transaction. Scope inbox/read SQL by the authenticated recipient; never expose event keys, actor identifiers or internal notes. Keep `contracts/NOTIFICATIONS.md` aligned. Do not fabricate historical alerts or add external delivery implicitly.
 - Saved searches use `SavedSearchPort` and Flyway V9. Enforce the 20-search owner limit transactionally. First-publication claims and `JOB_MATCH` notifications join the job status transaction; paused/banned recipients are excluded. Keep literal matching shared between results and delivery, and do not add historical delivery on resume/republication. See `contracts/SAVED_SEARCHES.md`.
+- V14 adds optional employment type/work mode and saved result sort. Keep legacy job arrangements null. Public search, saved results and publication matching share `JobCriteria` and `JobSearchSql.MATCH`; use bound SQL values and whitelisted sorting only. Salary filters/sorting require one currency; salary sort uses advertised minimum with nulls last. Preserve arrangements when changing job status or moderating closure. See `contracts/ADVANCED_JOB_SEARCH.md`.
+- V15 adds versioned saved-search editing and explicit in-app/email channels. Email requires verified sign-in email; new UI choices default off, legacy in-app consent is preserved. Email-only frequency supports IMMEDIATE/DAILY/WEEKLY UTC. Capture only first publications, invalidate unsent sources on edits/pause, deduplicate recipient/job claims, and re-render/recheck consent before every SMTP lease/retry. Never backfill on resume or conflate email mail-purpose strings with account-action token purposes. See `contracts/SAVED_SEARCH_PREFERENCES.md`.
 - Private résumé PDFs use `ResumePort` and Flyway V10. Keep bytes out of metadata queries and public `/uploads` routes. Limit each candidate to ten 5 MiB versions; capture the selected version in the application transaction and retain referenced versions. Downloads require candidate/job ownership and no-store attachment headers. Preserve legacy résumé links; see `contracts/RESUME_VERSIONS.md`.
 - Interview scorecards use `ScorecardPort` and Flyway V11. Restrict current feedback and revisions to the job's employer; never enrich candidate interview/application responses with feedback. Serialize saves on the same application lock as interview lifecycle writes. Finalization requires a completed interview and complete assessment; finalized records are immutable. Revision insertion joins the scorecard transaction. No automatic application status changes or notifications. See `contracts/SCORECARDS.md`.
 - Hiring analytics use `HiringAnalyticsPort` to return owner-scoped aggregates from existing applications/events, without schema changes. Date filters select a UTC submission cohort (inclusive, maximum 366 days); progress is recorded through report time. Deduplicate stage events per application and use the earliest valid hire timestamp for time-to-hire. Expose missing-history/sample counts, never fabricate times or include candidate identities/feedback. Keep `contracts/HIRING_ANALYTICS.md` aligned.
+- Company directory/profile/jobs are anonymous reads through `CompanyPort`; expose only unbanned employers with a nonblank company name and prior first publication. Follows are candidate-owned, with explicit default-off in-app alerts. Reuse the saved-search first-publication claim and notification event key, so matching both mechanisms yields one alert. No history backfill or implicit email. V16 and `contracts/COMPANY_FOLLOWING.md` define the contract.
+- Candidate discovery uses `CandidateDiscoveryPort` and an explicit safe `DiscoveredCandidate` projection (id/displayName/location/summary/skill names). Employer-only search/detail must recheck current discoverable consent, unbanned status and candidate role on every read, with no-store headers; opt-out excludes subsequent reads immediately. Never reuse the private profile DTO or expose contact/résumé/history through discovery. V17 adds an opt-in index. See `contracts/CANDIDATE_DISCOVERY.md`.
+- Job recommendations use `RecommendationPort`, current independent recommendations opt-in and saved profile criteria. Keep score weights in framework-free `RecommendationRules`; SQL ranking and returned evidence must agree. Only positive-score active jobs from unbanned employers, excluding existing applications. Respect currency and required advertised salary bounds; do not fabricate cold-start results, probabilities or email delivery. No new schema is required. See `contracts/JOB_RECOMMENDATIONS.md`.
+- Application messages use `MessagingPort` and V18. Lock the application before sequence allocation, idempotency lookup or read-watermark changes. Only the actual candidate/job owner may access a conversation; nonmembers return404. New sends require SUBMITTED/REVIEWING and active participant roles/accounts. Same sender/clientMessageId/body retries return the original message (including terminal replays); changed body conflicts. Message and generic opposite-party notification join one transaction. Keep own read watermarks monotonic and bounded by latest sequence; never expose sender IDs, retry keys, private notes or message bodies in notifications. See `contracts/APPLICATION_MESSAGING.md`.
 
 Seeded local data:
 
@@ -119,17 +127,23 @@ Main app layout:
 Feature areas:
 
 - `features/home/` - public entry page.
+- `features/companies/` - public company directory/profile/jobs and candidate-only following management; private state resets on session changes.
 - `features/auth/` - login and job-seeker or employer registration.
 - `features/jobs/` - public paginated job list, filters, and job detail.
 - `features/job-seeker/` - profile editor, avatar upload, applications, and settings.
 - `features/job-seeker/saved-searches/` - private criteria management, current matches and in-app alert controls.
 - `features/job-seeker/resumes/` - private PDF history, selection, downloads and unused-version deletion.
+- `features/job-seeker/recommendations/` - private opt-in job matching, explicit reasons/scores, current-profile refresh and shared apply/save actions.
 - `features/employer/scorecard/` - private interview feedback, draft/final workflow and revision history.
 - `features/employer/analytics/` - date-filtered hiring aggregates and incomplete-history explanations.
+- `features/employer/candidates/` - employer-only URL-based candidate search and current-consent safe details; invalidate former-session and stale query responses.
 - `features/employer/` - dashboard, post job, manage jobs, applicants, and company settings.
+- `features/employer/post-job/` - shared create/edit form and `JobEditorStore`; retain the committed job ID before publication, guard pending writes and preserve status on ordinary edits.
 - `features/interviews/` - shared candidate/employer interview UI, mounted by each role's routes; scheduling, outcomes, calendar downloads and revision history.
+- `features/messages/` - shared candidate/employer application inbox/conversations, explicit read state and same-ID retries. Pending sends use user/application-scoped browser-session storage and clear on sign-out/account switch; invalidate former-session/route responses.
 - `features/notifications/` - authenticated private inbox; session-scoped state and badge live in `core/notifications/`.
 - `features/admin/` - dashboard, users and bans, application moderation.
+- `features/admin/jobs/` - paginated job moderation with explicit closure confirmation; listings are admin-only and missing closure targets return 404.
 
 Angular rules:
 
@@ -149,10 +163,11 @@ Angular rules:
 
 Frontend behavior:
 
-- Settings and company profiles persist to the backend; discovery/recommendation preferences do not yet trigger discovery or email delivery.
+- Settings and company profiles persist to the backend; candidate discovery is explicitly opt-in with a safe field projection. Recommendations have an independent opt-in and private in-app results. Neither feature implies email delivery.
 - Live repositories propagate failures and preserve empty responses. Never return sample data or success from a live API error.
 - Demo mode is disabled in both environment files. SessionService owns tokens and shares in-flight refresh requests.
 - Public search filters belong in the URL. Apply and save use the shared JobActionsComponent.
+- Preserve safe internal return URLs through sign-in/registration; never auto-apply after login. Registration persists candidate/company names with the account transaction.
 
 Useful commands:
 
@@ -266,6 +281,8 @@ git status --short --branch
 Avoid committing `.env`, `node_modules/`, `target/`, `dist/`, or uploaded runtime files.
 
 ## Documentation Notes
+
+EN/TH presentation uses `core/i18n/` catalogs and reactive translation/date/number pipes. Keep API enum/select values, ISO dates and user-authored content unchanged; translate displayed labels only. Restrict `systemMessage` to errors and `notificationText` to server notification records. Run `npm.cmd run check:i18n` (also automatic before frontend tests/builds). Keep `contracts/THAI_LOCALIZATION.md` aligned with fallback and formatting behavior.
 
 Keep `README.md` viewer-facing and practical. If backend or frontend structure changes, update its schematic sections as part of the same change.
 

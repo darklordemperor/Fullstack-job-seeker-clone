@@ -14,22 +14,24 @@ import org.springframework.transaction.annotation.*;
 public class SavedSearchUseCase {
     private final SavedSearchPort searches;
     private final JobEnrichment enrichment;
-    public SavedSearchUseCase(SavedSearchPort searches, JobEnrichment enrichment) { this.searches=searches; this.enrichment=enrichment; }
+    private final com.darklordempeor.jobsdb.application.port.AccountSecurityPort accounts;
+    public SavedSearchUseCase(SavedSearchPort searches, JobEnrichment enrichment,com.darklordempeor.jobsdb.application.port.AccountSecurityPort accounts) { this.searches=searches; this.enrichment=enrichment;this.accounts=accounts; }
     @Transactional(readOnly=true)
     public List<SavedSearch> list(UUID user) { return searches.list(user); }
     public SavedSearch create(UUID user, SavedSearchCommand input) {
+        return searches.create(user,normalize(user,input));
+    }
+    public SavedSearch update(UUID user,UUID id,SavedSearchCommand input,int expectedVersion) {
+        if(expectedVersion<1)throw new DomainException("A positive expectedVersion is required");
+        return searches.update(user,id,normalize(user,input),expectedVersion);
+    }
+    private SavedSearchCommand normalize(UUID user,SavedSearchCommand input) {
         String name=text(input.name()), query=text(input.query()), location=text(input.location());
-        Integer min=input.salaryMin(), max=input.salaryMax();
-        String currency=text(input.currency()).toUpperCase(Locale.ROOT);
-        if (name.isEmpty() || name.length()>80 || query.length()>150 || location.length()>100)
-            throw new DomainException("Provide a name up to 80 characters, keyword up to 150 and location up to 100");
-        if ((min!=null && min<0) || (max!=null && max<0) || (min!=null && max!=null && min>max))
-            throw new DomainException("Salary range must be non-negative and minimum cannot exceed maximum");
-        if (min==null && max==null) currency="";
-        else if (!currency.matches("[A-Z]{3}")) throw new DomainException("Salary filters require a three-letter currency code");
-        if (query.isEmpty() && location.isEmpty() && min==null && max==null)
-            throw new DomainException("Choose a keyword, location or salary filter");
-        return searches.create(user,new SavedSearchCommand(name,query,location,min,max,currency));
+        if (name.isEmpty() || name.length()>80) throw new DomainException("Provide a name up to 80 characters");
+        var criteria=new com.darklordempeor.jobsdb.domain.model.JobCriteria(query,location,input.salaryMin(),input.salaryMax(),input.currency(),input.employmentType(),input.workMode(),input.sort());
+        if(criteria.empty()) throw new DomainException("Choose a keyword, location, salary, currency, employment type or work mode filter");
+        if(input.emailEnabled()&&!accounts.status(user).verified())throw new DomainException("Verify your account email before enabling email alerts");
+        return new SavedSearchCommand(name,criteria.query(),criteria.location(),criteria.salaryMin(),criteria.salaryMax(),criteria.currency(),criteria.employmentType(),criteria.workMode(),criteria.sort(),input.inAppEnabled(),input.emailEnabled(),input.emailFrequency());
     }
     public SavedSearch setEnabled(UUID user, UUID id, boolean enabled) { return searches.setEnabled(user,id,enabled); }
     public void delete(UUID user, UUID id) { searches.delete(user,id); }

@@ -16,6 +16,11 @@ import org.springframework.transaction.annotation.Propagation;
 public class NotificationPublisher {
     private final NotificationPort port;
     public NotificationPublisher(NotificationPort port) { this.port = port; }
+    public void message(com.darklordempeor.jobsdb.application.model.MessagingModels.Context context,ApplicationMessage message,UUID recipient) {
+        String viewer=recipient.equals(context.employerId())?"employer":"job-seeker";
+        port.publish(new Draft(recipient,"message:"+message.id(),Kind.APPLICATION_MESSAGE,"New application message",
+            "Open your application conversation to read the new message.","/"+viewer+"/messages?applicationId="+context.applicationId()));
+    }
     public void submitted(JobApplication application, Job job) {
         port.publish(new Draft(job.employerId(), "application:"+application.id()+":submitted", Kind.NEW_APPLICATION,
             "New application", "A candidate applied for " + job.title() + ".",
@@ -25,6 +30,11 @@ public class NotificationPublisher {
         port.publish(new Draft(application.jobSeekerId(), "application:"+application.id()+":"+application.status(), Kind.APPLICATION_STATUS,
             "Application update", "Your application for "+application.jobTitle()+" is now "+application.status()+".",
             "/job-seeker/my-applications?applicationId="+application.id()));
+    }
+    public void withdrawn(ApplicationView application, UUID employer) {
+        port.publish(new Draft(employer, "application:"+application.id()+":withdrawn", Kind.APPLICATION_STATUS,
+            "Application withdrawn", "A candidate withdrew their application for "+application.jobTitle()+".",
+            "/employer/applicants/"+application.jobId()+"?applicationId="+application.id()));
     }
     public void interview(Interview interview, Kind kind, UUID recipient) {
         String title = switch (kind) {

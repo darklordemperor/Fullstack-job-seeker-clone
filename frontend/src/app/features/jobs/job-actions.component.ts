@@ -1,3 +1,5 @@
+import { SystemMessagePipe } from '../../core/i18n/system-message.pipe';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -6,20 +8,20 @@ import { AuthStore } from '../../core/auth/auth.store';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 
 @Component({
-  selector: 'app-job-actions', standalone: true, imports: [RouterLink],
+  selector: 'app-job-actions', standalone: true, imports: [SystemMessagePipe,TranslatePipe,RouterLink],
   template: `
     @if (auth.isJobSeeker()) {
       <div class="flex flex-wrap gap-3">
         <button class="rounded-md bg-pink-600 px-6 py-3 text-sm font-bold text-white disabled:opacity-50"
-          [disabled]="pending() || loading() || !!error() || state()?.applied" (click)="apply()">{{ state()?.applied ? 'Already applied' : 'Apply now' }}</button>
+          [disabled]="pending() || loading() || !!error() || state()?.applied" (click)="apply()">{{ state()?.applied ? (('Already applied' | t)) : (('Apply now' | t)) }}</button>
         <button class="rounded-md border border-blue-200 bg-blue-50 px-6 py-3 text-sm font-bold text-blue-800 disabled:opacity-50"
-          [disabled]="pending() || loading() || !!error()" (click)="toggleSaved()">{{ state()?.saved ? 'Remove saved job' : 'Save job' }}</button>
+          [disabled]="pending() || loading() || !!error()" (click)="toggleSaved()">{{ state()?.saved ? (('Remove saved job' | t)) : (('Save job' | t)) }}</button>
       </div>
-      <p class="mt-3 text-xs leading-5 text-slate-600">Applying includes your profile and selected résumé PDF, if any. <a routerLink="/job-seeker/resumes" class="font-semibold text-blue-800 underline">Manage résumés</a></p>
-      @if (error()) { <p role="alert" class="mt-2 text-sm text-red-700">{{ error() }} <button class="underline" (click)="load(jobId())">Retry</button></p> }
-      @if (loading()) { <p role="status" class="mt-2 text-xs text-slate-500">Checking your application…</p> }
+      <p class="mt-3 text-xs leading-5 text-slate-600">{{ ('Applying includes your profile and selected résumé PDF, if any.' | t) }} <a routerLink="/job-seeker/resumes" class="font-semibold text-blue-800 underline">{{ ('Manage résumés' | t) }}</a></p>
+      @if (error()) { <p role="alert" class="mt-2 text-sm text-red-700">{{ (error() | systemMessage) }} <button class="underline" (click)="load(jobId())">{{ ('Retry' | t) }}</button></p> }
+      @if (loading()) { <p role="status" class="mt-2 text-xs text-slate-500">{{ ('Checking your application…' | t) }}</p> }
     } @else {
-      <a routerLink="/auth/login" class="inline-block rounded bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-800">Sign in as a job seeker to apply or save</a>
+      <a routerLink="/auth/login" [queryParams]="{ returnUrl: '/jobs/' + jobId() }" class="inline-block rounded bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-800">{{ ('Sign in as a job seeker to apply or save' | t) }}</a>
     }`,
 })
 export class JobActionsComponent {

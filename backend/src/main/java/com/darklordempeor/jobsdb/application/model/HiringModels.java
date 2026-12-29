@@ -20,6 +20,7 @@ public final class HiringModels {
     public record SavedJob(UUID jobId, String title, String companyName, String location,
                            com.darklordempeor.jobsdb.domain.model.JobStatus status, Instant savedAt) {}
     public record UserView(UUID id, String email, String role, boolean banned, Instant createdAt) {}
+    public record AdminJob(UUID id, String title, String companyName, String location, String status, Instant createdAt) {}
     public record ApplicationView(UUID id, UUID jobId, UUID jobSeekerId, ApplicationStatus status, Instant appliedAt,
                                   String jobTitle, String companyName, String applicantName, String applicantEmail) {}
     public record Event(UUID id, ApplicationStatus fromStatus, ApplicationStatus toStatus, Instant createdAt,

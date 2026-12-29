@@ -3,12 +3,26 @@ import { of,Subject,throwError } from 'rxjs';
 import { SAVED_SEARCH_REPOSITORY } from '../../../core/di/repository.tokens';
 import { SavedSearchesStore } from './saved-searches.store';
 import { SavedSearch } from '../../../domain/saved-search.model';
-const item:SavedSearch={id:'s',name:'Java',query:'Java',location:'',salaryMin:null,salaryMax:null,currency:'',enabled:true,createdAt:'2026-10-24T00:00:00Z'};
+const item:SavedSearch={id:'s',name:'Java',query:'Java',location:'',salaryMin:null,salaryMax:null,currency:'',enabled:true,createdAt:'2026-10-24T00:00:00Z',version:1};
 const page={content:[],totalElements:0,totalPages:1,page:0};
 describe('Saved-search workflow state',()=>{
-  const repo={list:vi.fn(),create:vi.fn(),setEnabled:vi.fn(),remove:vi.fn(),matches:vi.fn()};
+  const repo={list:vi.fn(),create:vi.fn(),update:vi.fn(),setEnabled:vi.fn(),remove:vi.fn(),matches:vi.fn()};
   const setup=()=>{TestBed.configureTestingModule({providers:[SavedSearchesStore,{provide:SAVED_SEARCH_REPOSITORY,useValue:repo}]});return TestBed.inject(SavedSearchesStore);};
   beforeEach(()=>{vi.resetAllMocks();repo.list.mockReturnValue(of([item]));repo.matches.mockReturnValue(of(page));});
+  it('edits the observed version, prevents duplicate writes and clears stale matching results',async()=>{
+    const store=setup();await store.load();await store.matches(item);expect(await store.update(item)).toBe(false);
+    expect(store.startEdit(item)).toBe(true);const pending=new Subject<SavedSearch>();repo.update.mockReturnValue(pending);
+    const first=store.update({...item,name:'Edited',inAppEnabled:false,emailEnabled:true,emailFrequency:'WEEKLY'});
+    expect(await store.update(item)).toBe(false);expect(store.startEdit(item)).toBe(false);store.cancelEdit();expect(store.editing()).toEqual(item);
+    expect(repo.update).toHaveBeenCalledTimes(1);expect(repo.update.mock.calls[0][2]).toBe(1);
+    pending.next({...item,name:'Edited',version:2});pending.complete();expect(await first).toBe(true);
+    expect(store.editing()).toBeNull();expect(store.items()[0].name).toBe('Edited');expect(store.selected()).toBeNull();
+  });
+  it('retains edited context on conflict and allows explicit cancellation',async()=>{
+    const store=setup();await store.load();store.startEdit(item);repo.update.mockReturnValue(throwError(()=>new Error('Stale version')));
+    expect(await store.update(item)).toBe(false);expect(store.editing()).toEqual(item);expect(store.actionError()).toBe('Stale version');
+    store.cancelEdit();expect(store.editing()).toBeNull();repo.create.mockReturnValue(of({...item,inAppEnabled:false,emailEnabled:false}));expect(await store.create({...item,inAppEnabled:false,emailEnabled:false})).toBe(true);expect(store.notice()).toContain('No alert channels');
+  });
   it('loads, creates, toggles, shows matches and deletes the selected search',async()=>{
     const store=setup();await store.load();expect(store.items()).toEqual([item]);
     repo.create.mockReturnValue(of({...item,id:'new'}));expect(await store.create(item)).toBe(true);expect(store.items()).toHaveLength(2);

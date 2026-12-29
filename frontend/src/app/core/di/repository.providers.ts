@@ -1,4 +1,14 @@
 import { Provider } from '@angular/core';
+import { MessagingRepository } from '../../data/messaging.repository';
+import { MESSAGING_REPOSITORY } from './repository.tokens';
+import { RecommendationRepository } from '../../data/recommendation.repository';
+import { RECOMMENDATION_REPOSITORY } from './repository.tokens';
+import { CandidateDiscoveryRepository } from '../../data/candidate-discovery.repository';
+import { CANDIDATE_DISCOVERY_REPOSITORY } from './repository.tokens';
+import { CompanyRepository } from '../../data/company.repository';
+import { COMPANY_REPOSITORY } from './repository.tokens';
+import { AccountRepository } from '../../data/account.repository';
+import { ACCOUNT_REPOSITORY } from './repository.tokens';
 import { HiringAnalyticsRepository } from '../../data/hiring-analytics.repository';
 import { HIRING_ANALYTICS_REPOSITORY } from './repository.tokens';
 import { ScorecardRepository } from '../../data/scorecard.repository';
@@ -22,6 +32,11 @@ import { ADMIN_REPOSITORY, AUTH_REPOSITORY, EMPLOYER_REPOSITORY, JOB_REPOSITORY,
 /** Composition root: bind application contracts to the live HTTP adapters. */
 export function provideRepositories(): Provider[] {
   return [
+    { provide: MESSAGING_REPOSITORY, useExisting: MessagingRepository },
+    { provide: RECOMMENDATION_REPOSITORY, useExisting: RecommendationRepository },
+    { provide: CANDIDATE_DISCOVERY_REPOSITORY, useExisting: CandidateDiscoveryRepository },
+    { provide: COMPANY_REPOSITORY, useExisting: CompanyRepository },
+    { provide: ACCOUNT_REPOSITORY, useExisting: AccountRepository },
     { provide: HIRING_ANALYTICS_REPOSITORY, useExisting: HiringAnalyticsRepository },
     { provide: SCORECARD_REPOSITORY, useExisting: ScorecardRepository },
     { provide: RESUME_REPOSITORY, useExisting: ResumeRepository },

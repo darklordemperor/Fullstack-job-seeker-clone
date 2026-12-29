@@ -12,5 +12,7 @@ describe('Saved search validation',()=>{
     {},{query:'',location:'Bangkok'},
     {query:'',salaryMin:0,currency:'thb'},{query:'',salaryMax:0,currency:'USD'},
     {salaryMin:100,salaryMax:100,currency:'THB'},
+    {query:'',employmentType:'FULL_TIME' as const},{query:'',workMode:'REMOTE' as const},{query:'',currency:'USD'},
+    {currency:'THB',sort:'SALARY_LOW' as const},
   ])('accepts valid input %j',patch=>expect(savedSearchError({...base,...patch})).toBeNull());
 });

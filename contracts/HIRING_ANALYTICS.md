@@ -11,7 +11,7 @@ Open **Employer dashboard → Hiring analytics**. The page shows a submission co
 | Recorded review | Distinct cohort applications with a recorded event whose `from_status` or `to_status` is `REVIEWING`, up to report time |
 | Recorded hire | Distinct cohort applications with a `HIRED` event between submission and report time |
 | Stage conversion | Stage count / all cohort applications × 100, rounded to two decimals; `null` for an empty cohort. This is not conversion from the previous stage |
-| Current statuses | Mutually exclusive current `SUBMITTED`, `REVIEWING`, `HIRED`, `REJECTED` counts for the same cohort |
+| Current statuses | Mutually exclusive current `SUBMITTED`, `REVIEWING`, `HIRED`, `REJECTED`, `WITHDRAWN` counts for the same cohort |
 | Time-to-hire | Earliest valid recorded hire time minus application submission time, in elapsed 24-hour days; average and median rounded to two decimals |
 | Sample size | Number of applications with a valid recorded hire timestamp |
 | Applications without submission history | Cohort applications with no recorded initial `SUBMITTED` event |
@@ -33,7 +33,7 @@ New additive endpoint: `GET /api/employer/analytics` with `ROLE_EMPLOYER` authen
 | `to` | ISO date, inclusive UTC; defaults to today in UTC |
 | `jobId` | Optional owned job UUID; omitted means all owned jobs, regardless of current publication status |
 
-Dates must be ordered, end no later than today, and span at most **366 inclusive days**. SQL uses `[from 00:00 UTC, to+1 day 00:00 UTC)`. All four current statuses and all three funnel stages are always returned; this bounded aggregate needs no response pagination. Candidate names, emails, IDs, application IDs, notes, résumés and scorecards are never selected or returned.
+Dates must be ordered, end no later than today, and span at most **366 inclusive days**. SQL uses `[from 00:00 UTC, to+1 day 00:00 UTC)`. All five current statuses and all three funnel stages are always returned; this bounded aggregate needs no response pagination. Candidate names, emails, IDs, application IDs, notes, résumés and scorecards are never selected or returned. Withdrawal remains part of its original submission cohort and preserves recorded review progress.
 
 Example request: `GET /api/employer/analytics?from=2024-01-01&to=2024-01-31`
 
@@ -58,7 +58,8 @@ Example request: `GET /api/employer/analytics?from=2024-01-01&to=2024-01-31`
       { "status": "SUBMITTED", "applications": 1 },
       { "status": "REVIEWING", "applications": 1 },
       { "status": "HIRED", "applications": 3 },
-      { "status": "REJECTED", "applications": 1 }
+      { "status": "REJECTED", "applications": 1 },
+      { "status": "WITHDRAWN", "applications": 0 }
     ],
     "timeToHire": { "sampleSize": 2, "averageDays": 3, "medianDays": 3, "hiredWithoutTimestamp": 1 }
   }
@@ -99,7 +100,7 @@ Tests follow existing JUnit/Mockito/MockMvc and Angular/Vitest/Playwright conven
 
 ## Database and performance
 
-No migrations, tables, indexes or dependencies are added. Schema stays at **V11 / PostgreSQL 17**. The analytics query reads existing `jobs`, `applications`, and `application_events`; no notifications, status changes or audit events are produced. The optional job lookup is separate and bounded to one owned job. Metrics are computed together in one SQL statement so counts and durations share one database snapshot. There are no per-application repository calls or unbounded row payloads.
+The original analytics feature added no migrations, tables, indexes or dependencies. Subsequent [V13 application withdrawal](APPLICATION_WITHDRAWAL.md) adds the fifth current status; PostgreSQL 17 remains the target. The analytics query reads existing `jobs`, `applications`, and `application_events`; no notifications, status changes or audit events are produced. The optional job lookup is separate and bounded to one owned job. Metrics are computed together in one SQL statement so counts and durations share one database snapshot. There are no per-application repository calls or unbounded row payloads.
 
 Existing job-owner, application-job and application-event indexes support the query. An isolated `EXPLAIN (ANALYZE, BUFFERS)` used `idx_application_events_application`; execution was **0.594 ms** on the small fixture cohort. This is not a large-data load test. The 366-day range bounds the reporting window, not the number of applications. For materially larger installations, measure query latency and count distributions before introducing additional indexes, caching or rollups. The job selector reuses the existing employer job-list API; that API's existing unpaged contract is unchanged.
 
