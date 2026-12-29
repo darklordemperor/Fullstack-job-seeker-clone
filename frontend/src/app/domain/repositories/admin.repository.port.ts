@@ -23,6 +23,7 @@ export interface AdminRepositoryPort {
   stats(): Observable<AdminStats>;
   metricsOverview?(): Observable<PlatformOverview>;
   expireOverdueJobs?(): Observable<{ closedCount: number }>;
+  recoverStuckEmails?(): Observable<{ requeuedCount: number }>;
   users(): Observable<User[]>;
   applications(): Observable<JobApplication[]>;
   banUser(id: string, reason: string): Observable<void>;

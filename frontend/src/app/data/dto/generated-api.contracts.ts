@@ -20,6 +20,7 @@ export const API_ENDPOINTS: readonly ApiEndpointContract[] = [
   { method: 'POST', path: '/api/admin/jobs/expire-overdue', controller: 'JobLifecycleController' },
   { method: 'GET', path: '/api/admin/jobs/page', controller: 'AdminController' },
   { method: 'GET', path: '/api/admin/metrics/overview', controller: 'AdminMetricsController' },
+  { method: 'POST', path: '/api/admin/metrics/recover-stuck-emails', controller: 'AdminMetricsController' },
   { method: 'GET', path: '/api/admin/stats', controller: 'AdminController' },
   { method: 'GET', path: '/api/admin/system-health', controller: 'AdminAuditController' },
   { method: 'GET', path: '/api/admin/users', controller: 'AdminController' },

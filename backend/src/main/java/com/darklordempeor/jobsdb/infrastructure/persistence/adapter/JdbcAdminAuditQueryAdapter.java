@@ -53,8 +53,8 @@ public class JdbcAdminAuditQueryAdapter implements AdminAuditQueryPort {
 
     @Override
     public SystemHealthSummary systemHealth() {
-        Long pending = jdbc.queryForObject("select count(*) from mail_outbox where status = 'PENDING'", Long.class);
-        Long failed = jdbc.queryForObject("select count(*) from mail_outbox where status = 'FAILED'", Long.class);
+        Long pending = jdbc.queryForObject("select count(*) from email_outbox where state = 'QUEUED'", Long.class);
+        Long failed = jdbc.queryForObject("select count(*) from email_outbox where state = 'FAILED'", Long.class);
         Long audits = jdbc.queryForObject("select count(*) from admin_audit_logs", Long.class);
         return new SystemHealthSummary(
                 pending == null ? 0L : pending,

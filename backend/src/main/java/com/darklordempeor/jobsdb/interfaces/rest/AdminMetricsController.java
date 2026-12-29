@@ -5,7 +5,9 @@ import com.darklordempeor.jobsdb.application.usecase.admin.AdminMetricsUseCase;
 import com.darklordempeor.jobsdb.interfaces.dto.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,5 +26,11 @@ public class AdminMetricsController {
     @Operation(summary = "Get platform operational overview metrics")
     public ApiResponse<PlatformOverview> overview() {
         return ApiResponse.success(useCase.overview(), "Platform metrics loaded");
+    }
+
+    @PostMapping("/recover-stuck-emails")
+    @Operation(summary = "Re-queue email outbox entries whose sending lease has expired")
+    public ApiResponse<Map<String, Integer>> recoverStuckEmails() {
+        return ApiResponse.success(Map.of("requeuedCount", useCase.recoverStuckEmails()), "Stuck emails processed");
     }
 }

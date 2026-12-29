@@ -51,6 +51,12 @@ export class AdminRepository implements AdminRepositoryPort {
     );
   }
 
+  recoverStuckEmails(): Observable<{ requeuedCount: number }> {
+    return this.http.post<ApiResponse<{ requeuedCount: number }>>(`${this.apiUrl}/admin/metrics/recover-stuck-emails`, {}).pipe(
+      map((response) => response.data),
+    );
+  }
+
   users(): Observable<User[]> {
     if (environment.demoMode) return of(sampleUsers);
     return this.http.get<ApiResponse<User[]>>(`${this.apiUrl}/admin/users`).pipe(

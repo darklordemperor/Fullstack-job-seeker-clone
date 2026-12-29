@@ -18,11 +18,21 @@ public class JdbcAdminMetricsAdapter implements AdminMetricsPort {
         long activeJobs = count("select count(*) from jobs where status = 'ACTIVE'");
         long closedJobs = count("select count(*) from jobs where status = 'CLOSED'");
         long overdue = count("select count(*) from jobs where status = 'ACTIVE' and expires_at is not null and expires_at <= now()");
-        long pendingEmails = count("select count(*) from mail_outbox where status = 'PENDING'");
-        long failedEmails = count("select count(*) from mail_outbox where status = 'FAILED'");
+        long pendingEmails = count("select count(*) from email_outbox where state = 'QUEUED'");
+        long failedEmails = count("select count(*) from email_outbox where state = 'FAILED'");
         long apps7d = count("select count(*) from applications where applied_at >= now() - interval '7 days'");
         long audits7d = count("select count(*) from admin_audit_logs where created_at >= now() - interval '7 days'");
         return new PlatformOverview(activeJobs, closedJobs, overdue, pendingEmails, failedEmails, apps7d, audits7d);
+    }
+
+    @Override
+    public int recoverStuckEmails() {
+        return jdbc.update(
+                """
+                update email_outbox
+                set state = 'QUEUED', lease_id = null, lease_until = null, next_attempt_at = now()
+                where state = 'SENDING' and lease_until is not null and lease_until < now() and body is not null
+                """);
     }
 
     private long count(String sql) {

@@ -17,4 +17,9 @@ public class AdminMetricsUseCase {
     public PlatformOverview overview() {
         return port.loadOverview();
     }
+
+    @Transactional
+    public int recoverStuckEmails() {
+        return port.recoverStuckEmails();
+    }
 }

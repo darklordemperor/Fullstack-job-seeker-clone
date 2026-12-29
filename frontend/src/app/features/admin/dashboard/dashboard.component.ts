@@ -119,9 +119,14 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
                 <h2 class="font-bold">{{ language.text('Operations & platform health', 'สุขภาพระบบและการดำเนินงาน') }}</h2>
                 <p class="mt-1 text-xs text-slate-500">{{ language.text('Live queue, expiration, and 7-day activity counters', 'คิวอีเมล งานหมดอายุ และสถิติย้อนหลัง 7 วัน') }}</p>
               </div>
-              <button type="button" class="rounded border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 disabled:opacity-50" [disabled]="expiring()" (click)="expireOverdue()">
-                {{ language.text('Close overdue jobs', 'ปิดงานที่หมดอายุ') }} ({{ ops.overdueActiveJobs }})
-              </button>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="rounded border border-blue-300 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-900 disabled:opacity-50" [disabled]="expiring()" (click)="recoverEmails()">
+                  {{ language.text('Recover stuck emails', 'กู้คืนอีเมลที่ค้าง') }}
+                </button>
+                <button type="button" class="rounded border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 disabled:opacity-50" [disabled]="expiring()" (click)="expireOverdue()">
+                  {{ language.text('Close overdue jobs', 'ปิดงานที่หมดอายุ') }} ({{ ops.overdueActiveJobs }})
+                </button>
+              </div>
             </div>
             @if (expireNotice()) { <p role="status" class="mt-3 text-xs font-semibold text-emerald-700">{{ expireNotice() }}</p> }
             <div class="mt-4 grid gap-4 sm:grid-cols-4 text-sm">
@@ -156,6 +161,21 @@ export class AdminDashboardComponent implements OnInit {
     }
     catch { this.error.set(true); this.stats.set(null); }
     finally { this.loading.set(false); }
+  }
+
+  protected async recoverEmails(): Promise<void> {
+    if (!this.repository.recoverStuckEmails || this.expiring()) return;
+    this.expiring.set(true);
+    this.expireNotice.set('');
+    try {
+      const res = await firstValueFrom(this.repository.recoverStuckEmails());
+      this.expireNotice.set(this.language.text(`Re-queued ${res.requeuedCount} stuck email(s).`, `นำอีเมลที่ค้างกลับเข้าคิวแล้ว ${res.requeuedCount} รายการ`));
+      if (this.repository.metricsOverview) {
+        this.overview.set(await firstValueFrom(this.repository.metricsOverview()).catch(() => this.overview()));
+      }
+    } finally {
+      this.expiring.set(false);
+    }
   }
 
   protected async expireOverdue(): Promise<void> {

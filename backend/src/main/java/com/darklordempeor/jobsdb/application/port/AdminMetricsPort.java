@@ -4,4 +4,5 @@ import com.darklordempeor.jobsdb.application.model.AdminMetricsModels.PlatformOv
 
 public interface AdminMetricsPort {
     PlatformOverview loadOverview();
+    int recoverStuckEmails();
 }

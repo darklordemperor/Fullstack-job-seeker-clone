@@ -1,5 +1,5 @@
 {
-  "endpointCount": 158,
+  "endpointCount": 159,
   "endpoints": [
     {
       "method": "GET",
@@ -69,6 +69,11 @@
     {
       "method": "GET",
       "path": "/api/admin/metrics/overview",
+      "controller": "AdminMetricsController"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/metrics/recover-stuck-emails",
       "controller": "AdminMetricsController"
     },
     {
