@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { map } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { ScorecardRepositoryPort } from '../domain/repositories/scorecard.repository.port';
+import { ApplicationScorecardSummary, ScorecardRepositoryPort } from '../domain/repositories/scorecard.repository.port';
 import { Scorecard, ScorecardFeedback } from '../domain/scorecard.model';
 import { PagedResponse } from '../domain/page.model';
 import { ApiResponse } from './dto/api-response';
@@ -18,4 +18,7 @@ export class ScorecardRepository implements ScorecardRepositoryPort {
     return request.pipe(map(r => r.data));
   }
   history(id: string, page: number) { return this.http.get<ApiResponse<PagedResponse<Scorecard>>>(this.url(id) + '/history', { params: { page, size: 8 } }).pipe(map(r => r.data)); }
+  applicationSummary(applicationId: string) {
+    return this.http.get<ApiResponse<ApplicationScorecardSummary>>(`${environment.apiUrl}/employer/applications/${encodeURIComponent(applicationId)}/scorecard-summary`).pipe(map(r => r.data));
+  }
 }
