@@ -1,5 +1,6 @@
 package com.darklordempeor.jobsdb.infrastructure.security;
 
+import com.darklordempeor.jobsdb.infrastructure.observability.CorrelationIdFilter;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,7 +17,11 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @EnableConfigurationProperties(JwtProperties.class)
 public class SecurityConfig {
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http, AuthRateLimitFilter authRateLimitFilter, JwtAuthFilter jwtAuthFilter) throws Exception {
+	SecurityFilterChain securityFilterChain(
+			HttpSecurity http,
+			CorrelationIdFilter correlationIdFilter,
+			AuthRateLimitFilter authRateLimitFilter,
+			JwtAuthFilter jwtAuthFilter) throws Exception {
 		return http
 				.csrf(AbstractHttpConfigurer::disable)
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -25,6 +30,8 @@ public class SecurityConfig {
                     .accessDeniedHandler((request, response, ex) -> writeError(response, 403, "Access denied")))
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/api/auth/**", "/swagger-ui.html", "/swagger-ui/**", "/api-docs/**", "/uploads/**", "/error").permitAll()
+						.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+						.requestMatchers("/actuator/**").hasAuthority("ROLE_ADMIN")
 						.requestMatchers(HttpMethod.GET, "/api/jobs", "/api/jobs/**").permitAll()
                         .requestMatchers(HttpMethod.GET,"/api/companies","/api/companies/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/jobs").hasAuthority("ROLE_EMPLOYER")
@@ -34,6 +41,7 @@ public class SecurityConfig {
 						.requestMatchers("/api/employer/**").hasAuthority("ROLE_EMPLOYER")
 						.requestMatchers("/api/admin/**").hasAuthority("ROLE_ADMIN")
 						.anyRequest().authenticated())
+				.addFilterBefore(correlationIdFilter, UsernamePasswordAuthenticationFilter.class)
 				.addFilterBefore(authRateLimitFilter, UsernamePasswordAuthenticationFilter.class)
 				.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
 				.build();
