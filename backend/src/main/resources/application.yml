@@ -12,11 +12,16 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASS:${POSTGRES_PASSWORD:jobsdb_dev_password}}}
     driver-class-name: org.postgresql.Driver
     hikari:
+      pool-name: jobsdb-hikari
       maximum-pool-size: ${DB_POOL_MAX:10}
       minimum-idle: ${DB_POOL_MIN_IDLE:2}
       connection-timeout: 30000
       idle-timeout: 600000
       max-lifetime: 1800000
+      keepalive-time: 300000
+      leak-detection-threshold: ${DB_LEAK_DETECTION_MS:30000}
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   jpa:
     hibernate:
       ddl-auto: validate
@@ -51,6 +56,13 @@ account:
 
 server:
   port: ${BACKEND_PORT:8080}
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: ${TOMCAT_MAX_THREADS:200}
+      min-spare: ${TOMCAT_MIN_SPARE_THREADS:10}
+    accept-count: ${TOMCAT_ACCEPT_COUNT:100}
+    connection-timeout: 20s
 
 jwt:
   issuer: jobsdb
@@ -64,6 +76,18 @@ auth:
     enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
     max-requests: ${AUTH_RATE_LIMIT_MAX_REQUESTS:200}
     window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
+
+api:
+  rate-limit:
+    enabled: ${API_WRITE_RATE_LIMIT_ENABLED:true}
+    max-requests: ${API_WRITE_RATE_LIMIT_MAX_REQUESTS:60}
+    window-seconds: ${API_WRITE_RATE_LIMIT_WINDOW_SECONDS:60}
+
+retention:
+  enabled: ${DB_RETENTION_ENABLED:true}
+  cleanup-cron: ${DB_RETENTION_CRON:0 30 3 * * *}
+  outbox-days: ${DB_RETENTION_OUTBOX_DAYS:30}
+  account-action-days: ${DB_RETENTION_ACCOUNT_ACTION_DAYS:14}
 
 uploads:
   directory: ${UPLOAD_DIR:uploads}
