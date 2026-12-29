@@ -1,5 +1,6 @@
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
+import { LocaleDatePipe } from '../../../core/i18n/locale-date.pipe';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -12,7 +13,7 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
 @Component({
   selector: 'app-manage-jobs',
   standalone: true,
-  imports: [TranslatePipe,LocaleNumberPipe,RouterLink,SkeletonComponent],
+  imports: [TranslatePipe,LocaleNumberPipe,LocaleDatePipe,RouterLink,SkeletonComponent],
   template: `
     <main class="shell py-8">
       <h1 class="text-2xl font-bold">{{ ('Manage jobs' | t) }}</h1>
@@ -52,7 +53,12 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
                   <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">{{ language.text('Expiring soon', 'ใกล้หมดอายุ') }}</span>
                 }
               </div>
-              <p class="mt-1 text-sm text-slate-600">{{ (job.applicants | localNumber) }} {{ ('applicants ·' | t) }} {{ (job.status | t) }}</p>
+              <p class="mt-1 text-sm text-slate-600">
+                {{ (job.applicants | localNumber) }} {{ ('applicants ·' | t) }} {{ (job.status | t) }}
+                @if (expirations()[job.id]; as exp) {
+                  <span> · {{ language.text('Expires', 'หมดอายุ') }} {{ exp | localDate:'mediumDate' }}</span>
+                }
+              </p>
             </div>
             <div class="flex flex-wrap gap-2">
               <a [routerLink]="['/employer/jobs', job.id, 'edit']" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold">{{ ('Edit job' | t) }}</a>
@@ -77,6 +83,7 @@ export class ManageJobsComponent implements OnInit {
   protected readonly language = inject(LanguageService);
   protected readonly jobs = signal<Job[]>([]);
   protected readonly expiringIds = signal<Set<string>>(new Set());
+  protected readonly expirations = signal<Record<string, string>>({});
   protected readonly error = signal(false);
   protected readonly loading = signal(false);
 
@@ -119,10 +126,22 @@ export class ManageJobsComponent implements OnInit {
   protected async loadJobs(): Promise<void> {
     this.loading.set(true); this.error.set(false);
     try {
-      this.jobs.set(await firstValueFrom(this.repository.jobs()));
+      const list = await firstValueFrom(this.repository.jobs());
+      this.jobs.set(list);
       if (this.repository.expiringSoonJobIds) {
         const ids = await firstValueFrom(this.repository.expiringSoonJobIds(7)).catch(() => []);
         this.expiringIds.set(new Set(ids));
+      }
+      if (this.repository.jobExpiration) {
+        const activeJobs = list.filter(j => j.status === 'ACTIVE');
+        const entries = await Promise.all(
+          activeJobs.map(j => firstValueFrom(this.repository.jobExpiration!(j.id)).catch(() => null)),
+        );
+        const map: Record<string, string> = {};
+        for (const entry of entries) {
+          if (entry?.expiresAt) map[entry.jobId] = entry.expiresAt;
+        }
+        this.expirations.set(map);
       }
     }
     catch { this.error.set(true); this.jobs.set([]); }

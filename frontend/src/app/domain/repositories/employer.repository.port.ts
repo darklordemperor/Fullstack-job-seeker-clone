@@ -22,4 +22,5 @@ export interface EmployerRepositoryPort {
   cloneJob?(id: string): Observable<Job>;
   renewJob?(id: string, days?: number): Observable<Job>;
   expiringSoonJobIds?(days?: number): Observable<string[]>;
+  jobExpiration?(id: string): Observable<{ jobId: string; expiresAt: string | null }>;
 }

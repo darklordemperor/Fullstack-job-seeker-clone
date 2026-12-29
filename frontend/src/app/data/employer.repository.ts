@@ -91,4 +91,7 @@ export class EmployerRepository implements EmployerRepositoryPort {
   expiringSoonJobIds(days = 7): Observable<string[]> {
     return this.http.get<ApiResponse<string[]>>(`${this.apiUrl}/employer/jobs/expiring-soon`, { params: { days } }).pipe(map(r => r.data));
   }
+  jobExpiration(id: string): Observable<{ jobId: string; expiresAt: string | null }> {
+    return this.http.get<ApiResponse<{ jobId: string; expiresAt: string | null }>>(`${this.apiUrl}/employer/jobs/${id}/expiration`).pipe(map(r => r.data));
+  }
 }
