@@ -5,6 +5,7 @@ import { InterviewRepository } from '../../data/interview.repository';
 import { MessagingRepository } from '../../data/messaging.repository';
 import { OfferRepository } from '../../data/offer.repository';
 import { RecommendationRepository } from '../../data/recommendation.repository';
+import { SavedJobNoteRepository } from '../../data/saved-job-note.repository';
 import { SavedSearchRepository } from '../../data/saved-search.repository';
 import {
   APPLICANT_TAG_NOTE_REPOSITORY,
@@ -13,6 +14,7 @@ import {
   MESSAGING_REPOSITORY,
   OFFER_REPOSITORY,
   RECOMMENDATION_REPOSITORY,
+  SAVED_JOB_NOTE_REPOSITORY,
   SAVED_SEARCH_REPOSITORY,
 } from './repository.tokens';
 
@@ -24,6 +26,7 @@ export function provideJobSeekerRepositories(): Provider[] {
     { provide: MESSAGING_REPOSITORY, useExisting: MessagingRepository },
     { provide: OFFER_REPOSITORY, useExisting: OfferRepository },
     { provide: RECOMMENDATION_REPOSITORY, useExisting: RecommendationRepository },
+    { provide: SAVED_JOB_NOTE_REPOSITORY, useExisting: SavedJobNoteRepository },
     { provide: SAVED_SEARCH_REPOSITORY, useExisting: SavedSearchRepository },
   ];
 }

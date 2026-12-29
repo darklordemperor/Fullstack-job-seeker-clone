@@ -4,15 +4,19 @@ import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
 import { LocaleDatePipe } from '../../../core/i18n/locale-date.pipe';
 
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { SAVED_JOB_NOTE_REPOSITORY } from '../../../core/di/repository.tokens';
 import { LanguageService } from '../../../core/i18n/language.service';
+import { SavedJobNote, SavedJobPriority } from '../../../domain/repositories/saved-job-note.repository.port';
 import { PaginationComponent } from '../../../shared/ui/pagination/pagination.component';
 import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 import { SavedJobsStore } from './saved-jobs.store';
 
 @Component({
   selector: 'app-saved-jobs', standalone: true,
-  imports: [SystemMessagePipe,TranslatePipe,LocaleNumberPipe,LocaleDatePipe,RouterLink, PaginationComponent, SkeletonComponent], providers: [SavedJobsStore],
+  imports: [SystemMessagePipe,TranslatePipe,LocaleNumberPipe,LocaleDatePipe,FormsModule,RouterLink, PaginationComponent, SkeletonComponent], providers: [SavedJobsStore],
   styles: [`a { color: #174ea6; } a.primary-action { color: #fff; }`],
   template: `
     <main class="shell max-w-5xl py-8 sm:py-12">
@@ -88,6 +92,14 @@ import { SavedJobsStore } from './saved-jobs.store';
                   <td class="py-2 pr-4 font-semibold text-slate-600">{{ language.text('Saved date', 'วันที่บันทึก') }}</td>
                   @for (job of comparedJobs(); track job.jobId) { <td class="py-2 pr-4">{{ job.savedAt | localDate:'mediumDate' }}</td> }
                 </tr>
+                <tr>
+                  <td class="py-2 pr-4 font-semibold text-slate-600">{{ language.text('Priority', 'ลำดับความสำคัญ') }}</td>
+                  @for (job of comparedJobs(); track job.jobId) { <td class="py-2 pr-4">{{ noteFor(job.jobId)?.priority || 'MEDIUM' }}</td> }
+                </tr>
+                <tr>
+                  <td class="py-2 pr-4 font-semibold text-slate-600">{{ language.text('Personal note', 'บันทึกส่วนตัว') }}</td>
+                  @for (job of comparedJobs(); track job.jobId) { <td class="py-2 pr-4">{{ noteFor(job.jobId)?.note || '—' }}</td> }
+                </tr>
               </tbody>
             </table>
           </section>
@@ -104,6 +116,14 @@ import { SavedJobsStore } from './saved-jobs.store';
                 <h2 class="mt-3 text-lg font-bold">{{ job.title }}</h2>
                 <p class="mt-1 text-sm text-slate-600">{{ job.companyName }}{{ job.location ? ' · ' + job.location : '' }}</p>
                 <p class="mt-2 text-xs text-slate-500">{{ ('Saved' | t) }} {{ job.savedAt | localDate:'mediumDate' }}</p>
+                <div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                  <select class="rounded border border-slate-300 bg-white px-2 py-1 font-semibold" [attr.aria-label]="language.text('Priority', 'ลำดับความสำคัญ')" [ngModel]="draftPriority(job.jobId)" (ngModelChange)="saveNote(job.jobId, $event, draftNote(job.jobId))">
+                    <option value="HIGH">{{ language.text('High priority', 'สำคัญมาก') }}</option>
+                    <option value="MEDIUM">{{ language.text('Medium priority', 'ปานกลาง') }}</option>
+                    <option value="LOW">{{ language.text('Low priority', 'สำคัญน้อย') }}</option>
+                  </select>
+                  <input type="text" maxlength="1000" class="min-w-44 flex-1 rounded border border-slate-300 px-2.5 py-1" [placeholder]="language.text('Add a private note…', 'เพิ่มบันทึกส่วนตัว…')" [ngModel]="draftNote(job.jobId)" (blur)="saveNote(job.jobId, draftPriority(job.jobId), $any($event.target).value)" />
+                </div>
               </div>
               <div class="flex shrink-0 flex-wrap gap-2 sm:flex-col">
                 @if (job.status === 'ACTIVE') {
@@ -141,13 +161,52 @@ import { SavedJobsStore } from './saved-jobs.store';
 export class SavedJobsComponent implements OnInit {
   protected readonly store = inject(SavedJobsStore);
   protected readonly language = inject(LanguageService);
+  private readonly noteRepo = inject(SAVED_JOB_NOTE_REPOSITORY, { optional: true });
   protected readonly selectedIds = signal<string[]>([]);
   protected readonly comparing = signal(false);
+  protected readonly notes = signal<Record<string, SavedJobNote>>({});
   protected readonly comparedJobs = computed(() =>
     this.store.jobs().filter(j => this.selectedIds().includes(j.jobId)),
   );
 
-  ngOnInit(): void { void this.store.load(0); }
+  ngOnInit(): void {
+    void this.store.load(0);
+    void this.loadNotes();
+  }
+
+  private async loadNotes(): Promise<void> {
+    if (!this.noteRepo) return;
+    try {
+      const list = await firstValueFrom(this.noteRepo.listNotes());
+      const map: Record<string, SavedJobNote> = {};
+      for (const n of list) map[n.jobId] = n;
+      this.notes.set(map);
+    } catch {
+      // ignore transient note load error
+    }
+  }
+
+  protected noteFor(jobId: string): SavedJobNote | undefined {
+    return this.notes()[jobId];
+  }
+
+  protected draftPriority(jobId: string): SavedJobPriority {
+    return this.notes()[jobId]?.priority ?? 'MEDIUM';
+  }
+
+  protected draftNote(jobId: string): string {
+    return this.notes()[jobId]?.note ?? '';
+  }
+
+  protected async saveNote(jobId: string, priority: SavedJobPriority, note: string): Promise<void> {
+    if (!this.noteRepo) return;
+    try {
+      const saved = await firstValueFrom(this.noteRepo.saveNote(jobId, priority, note));
+      this.notes.set({ ...this.notes(), [jobId]: saved });
+    } catch {
+      // ignore transient save error
+    }
+  }
 
   protected isSelected(jobId: string): boolean {
     return this.selectedIds().includes(jobId);

@@ -1,5 +1,5 @@
 {
-  "endpointCount": 145,
+  "endpointCount": 148,
   "endpoints": [
     {
       "method": "POST",
@@ -625,6 +625,21 @@
       "method": "PUT",
       "path": "/api/job-seeker/saved-jobs/{jobId}",
       "controller": "HiringController"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/job-seeker/saved-jobs/{jobId}/note",
+      "controller": "SavedJobNoteController"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/job-seeker/saved-jobs/{jobId}/note",
+      "controller": "SavedJobNoteController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/job-seeker/saved-jobs/notes",
+      "controller": "SavedJobNoteController"
     },
     {
       "method": "GET",
