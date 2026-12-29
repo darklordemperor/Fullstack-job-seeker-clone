@@ -2,6 +2,7 @@ import { SystemMessagePipe } from '../../core/i18n/system-message.pipe';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { LocaleNumberPipe } from '../../core/i18n/locale-number.pipe';
 import { ChangeDetectionStrategy,Component,effect,inject,linkedSignal,untracked } from '@angular/core';
+import { Meta, Title } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute,Router,RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -81,9 +82,25 @@ import { jobAttributeLabel } from '../../shared/ui/job-arrangement-fields.compon
 export class CompanyComponent {
   protected readonly store=inject(CompanyStore);protected readonly auth=inject(AuthStore);protected readonly language=inject(LanguageService);
   private readonly route=inject(ActivatedRoute);private readonly router=inject(Router);
+  private readonly titleService = inject(Title);
+  private readonly metaService = inject(Meta);
   private readonly params=toSignal(combineLatest([this.route.paramMap,this.route.queryParamMap]));
   protected readonly alertsEnabled=linkedSignal(()=>this.store.follow()?.alertsEnabled??false);
-  constructor(){effect(()=>{const params=this.params(),user=this.auth.user()?.id;void user;if(!params)return;const raw=Number(params[1].get('page')??0),page=Number.isInteger(raw)&&raw>=0?raw:0,id=params[0].get('id')??'',candidate=this.auth.isJobSeeker();untracked(()=>void this.store.load(id,page,candidate));});}
+  constructor(){
+    effect(()=>{const params=this.params(),user=this.auth.user()?.id;void user;if(!params)return;const raw=Number(params[1].get('page')??0),page=Number.isInteger(raw)&&raw>=0?raw:0,id=params[0].get('id')??'',candidate=this.auth.isJobSeeker();untracked(()=>void this.store.load(id,page,candidate));});
+    effect(()=>{
+      const company = this.store.profile();
+      if (!company) return;
+      const fullTitle = `${company.companyName} — JobsDB`;
+      const desc = (company.description ?? `${company.companyName} (${company.activeJobs} active jobs)`).slice(0, 160);
+      this.titleService.setTitle(fullTitle);
+      this.metaService.updateTag({ name: 'description', content: desc });
+      this.metaService.updateTag({ property: 'og:title', content: fullTitle });
+      this.metaService.updateTag({ property: 'og:description', content: desc });
+      this.metaService.updateTag({ property: 'og:type', content: 'profile' });
+      this.metaService.updateTag({ name: 'twitter:card', content: 'summary' });
+    });
+  }
   protected reload():void{void this.store.load(this.store.id(),this.store.page(),this.auth.isJobSeeker());}
   protected changePage(page:number):void{void this.router.navigate([],{relativeTo:this.route,queryParams:{page:page||null}});}
   protected label(value:string|null|undefined):string{return jobAttributeLabel(value,this.language);}

@@ -82,8 +82,16 @@ export class JobDetailComponent {
     effect(() => {
       const job = this.state().job;
       if (!job) return;
-      this.titleService.setTitle(`${job.title} — ${job.companyName ?? 'JobsDB'}`);
-      this.metaService.updateTag({ name: 'description', content: (job.description ?? '').slice(0, 160) });
+      const fullTitle = `${job.title} — ${job.companyName ?? 'JobsDB'}`;
+      const snippet = (job.description ?? '').slice(0, 160);
+      this.titleService.setTitle(fullTitle);
+      this.metaService.updateTag({ name: 'description', content: snippet });
+      this.metaService.updateTag({ property: 'og:title', content: fullTitle });
+      this.metaService.updateTag({ property: 'og:description', content: snippet });
+      this.metaService.updateTag({ property: 'og:type', content: 'website' });
+      this.metaService.updateTag({ name: 'twitter:card', content: 'summary' });
+      this.metaService.updateTag({ name: 'twitter:title', content: fullTitle });
+      this.metaService.updateTag({ name: 'twitter:description', content: snippet });
       this.setJsonLd(job);
     });
     this.destroyRef.onDestroy(() => {
