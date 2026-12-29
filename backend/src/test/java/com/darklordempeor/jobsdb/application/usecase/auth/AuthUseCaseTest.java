@@ -66,6 +66,10 @@ class AuthUseCaseTest {
 		assertThat(saved.banned()).isFalse();
 		assertThat(saved.createdAt()).isNotNull();
 		assertThat(response).isEqualTo(new AuthTokens("access", "refresh", "Bearer"));
+
+		useCase.register(new RegisterCommand("emp@example.com", "password", "Acme Co"), UserRole.ROLE_EMPLOYER);
+		verify(companies).saveCompany(org.mockito.ArgumentMatchers.any());
+		useCase.register(new RegisterCommand("adm@example.com", "password", "Admin"), UserRole.ROLE_ADMIN);
 	}
 
 	@Test

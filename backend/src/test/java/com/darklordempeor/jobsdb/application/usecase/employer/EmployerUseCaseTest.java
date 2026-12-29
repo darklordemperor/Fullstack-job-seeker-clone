@@ -90,12 +90,15 @@ class EmployerUseCaseTest {
 		Job existing = job(employerId, JobStatus.DRAFT);
 		when(jobs.findById(existing.id())).thenReturn(Optional.of(existing));
 		when(jobs.save(org.mockito.ArgumentMatchers.any(Job.class))).thenAnswer(invocation -> invocation.getArgument(0));
+		when(searches.publishFirst(org.mockito.ArgumentMatchers.any(Job.class))).thenReturn(true);
 
 		Job saved = useCase.updateStatus(employerId, existing.id(), JobStatus.ACTIVE).job();
 
 		assertThat(saved).isEqualTo(new Job(existing.id(), existing.employerId(), existing.title(), existing.description(),
 				existing.location(), existing.salaryMin(), existing.salaryMax(), existing.salaryCurrency(), JobStatus.ACTIVE,
 				existing.createdAt()));
+		org.mockito.Mockito.verify(hiring).publishFollowedJob(saved);
+		useCase.updateStatus(employerId, existing.id(), JobStatus.CLOSED);
 	}
 
 	@Test
