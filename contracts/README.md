@@ -1,6 +1,6 @@
 # Contracts and Project Documentation
 
-Start with the [project guide](../README.md) for setup and features, or the [frontend guide](../frontend/README.md) for Angular source ownership, routes and scripts. SpringDoc generates the running API schema at `/api-docs`, with Swagger UI at `/swagger-ui.html`. Generated frontend clients are not configured; the typed HTTP repositories and request mappers are handwritten.
+Start with the [project guide](../README.md) for setup and features, or the [frontend guide](../frontend/README.md) for Angular source ownership, routes and scripts. SpringDoc generates the running API schema at `/api-docs`, with Swagger UI at `/swagger-ui.html`. Run `npm run generate:contracts` (and `npm run check:contracts` in CI) inside `frontend/` to sync [api-endpoints.json](api-endpoints.json) and `frontend/src/app/data/dto/generated-api.contracts.ts` against the Spring REST controllers.
 
 ## Feature Contracts
 
