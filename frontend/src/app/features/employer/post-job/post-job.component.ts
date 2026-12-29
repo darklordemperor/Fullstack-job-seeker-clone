@@ -7,6 +7,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { JobEditorStore } from './job-editor.store';
 import { EmploymentType,WorkMode } from '../../../domain/job.model';
 import { JobArrangementFieldsComponent } from '../../../shared/ui/job-arrangement-fields.component';
+import { ScreeningQuestionsEditorComponent } from './screening-questions-editor.component';
 import { LanguageService } from '../../../core/i18n/language.service';
 import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 
@@ -14,7 +15,7 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
   selector: 'app-post-job',
   standalone: true,
   providers: [JobEditorStore],
-  imports: [SystemMessagePipe,TranslatePipe,FormsModule, RouterLink,JobArrangementFieldsComponent,SkeletonComponent],
+  imports: [SystemMessagePipe,TranslatePipe,FormsModule, RouterLink,JobArrangementFieldsComponent,SkeletonComponent,ScreeningQuestionsEditorComponent],
   template: `
     <main class="shell max-w-3xl py-8">
       <h1 class="mt-4 text-2xl font-bold">{{ store.job() ? (('Edit job' | t)) : (('Post a job' | t)) }}</h1>
@@ -82,6 +83,9 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
         </div>
         </fieldset>
       </form>
+      @if (store.job(); as savedJob) {
+        <app-screening-questions-editor [jobId]="savedJob.id" />
+      }
       }
       <a routerLink="/employer/manage-jobs" class="mt-5 inline-block text-sm font-semibold text-blue-800">{{ ('← Manage jobs' | t) }}</a>
     </main>

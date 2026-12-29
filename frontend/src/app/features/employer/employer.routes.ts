@@ -11,6 +11,7 @@ export const employerRoutes: Routes = [
   { path: 'post-job', loadComponent: () => import('./post-job/post-job.component').then((m) => m.PostJobComponent) },
   { path: 'manage-jobs', loadComponent: () => import('./manage-jobs/manage-jobs.component').then((m) => m.ManageJobsComponent) },
   { path: 'applicants/:id', loadComponent: () => import('./applicants/applicants.component').then((m) => m.ApplicantsComponent) },
+  { path: 'team', loadComponent: () => import('./team/team.component').then((m) => m.EmployerTeamComponent) },
   { path: 'settings', loadComponent: () => import('./settings/settings.component').then((m) => m.EmployerSettingsComponent) },
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
 ];

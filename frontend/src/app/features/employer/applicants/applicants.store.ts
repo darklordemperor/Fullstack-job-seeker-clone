@@ -84,6 +84,37 @@ export const ApplicantsStore = signalStore(
           if (!destroyed) patchState(store, { saving: false });
         }
       },
+      async bulkMove(
+        jobId: string,
+        items: { applicationId: string; expectedStatus: ApplicationStatus }[],
+        status: ApplicationStatus,
+        reason: string
+      ): Promise<{ updated: number; failed: number } | null> {
+        if (!repo.bulkMoveApplicants || !items.length || !reason.trim() || store.saving()) return null;
+        patchState(store, { saving: true, error: '' });
+        try {
+          const result = await firstValueFrom(repo.bulkMoveApplicants(jobId, items, status, reason.trim()));
+          if (destroyed) return null;
+          if (result.updated.length) toast.success(`Updated ${result.updated.length} applications`);
+          if (result.failed.length) toast.error(`${result.failed.length} applications could not be updated`);
+          await load(jobId, store.page());
+          return { updated: result.updated.length, failed: result.failed.length };
+        } catch {
+          if (!destroyed) patchState(store, { error: 'Unable to update selected applications. Please reload and try again.' });
+          return null;
+        } finally {
+          if (!destroyed) patchState(store, { saving: false });
+        }
+      },
+      async exportCsv(jobId: string): Promise<Blob | null> {
+        if (!repo.exportApplicantsCsv) return null;
+        try {
+          return await firstValueFrom(repo.exportApplicantsCsv(jobId, store.status()));
+        } catch {
+          if (!destroyed) toast.error('Unable to export CSV');
+          return null;
+        }
+      },
       dispose(): void { destroyed = true; ++loadVersion; ++reviewVersion; },
     };
   }),

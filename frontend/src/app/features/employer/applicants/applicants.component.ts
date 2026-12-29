@@ -2,6 +2,7 @@ import { SystemMessagePipe } from '../../../core/i18n/system-message.pipe';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
 import { LocaleDatePipe } from '../../../core/i18n/locale-date.pipe';
+import { LanguageService } from '../../../core/i18n/language.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ResumeDownloadComponent } from '../../../shared/ui/resume-download.component';
 
@@ -11,26 +12,48 @@ import { ApplicationStatus } from '../../../domain/application.model';
 import { PaginationComponent } from '../../../shared/ui/pagination/pagination.component';
 import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 import { ApplicantsStore } from './applicants.store';
+import { ApplicationOffersPanelComponent } from './application-offers-panel.component';
 import { nextApplicationStatuses } from '../../../domain/application-transitions';
 
 @Component({
   selector: 'app-applicants', standalone: true,
   providers: [ApplicantsStore],
-  imports: [SystemMessagePipe,TranslatePipe,LocaleNumberPipe,LocaleDatePipe,PaginationComponent, FormsModule, RouterLink, ResumeDownloadComponent, SkeletonComponent],
+  imports: [SystemMessagePipe,TranslatePipe,LocaleNumberPipe,LocaleDatePipe,PaginationComponent, FormsModule, RouterLink, ResumeDownloadComponent, SkeletonComponent, ApplicationOffersPanelComponent],
   template: `
     <main class="shell py-8">
       <a routerLink="/employer/manage-jobs" class="text-sm font-semibold text-blue-800">{{ ('← Manage jobs' | t) }}</a>
       <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div><p class="text-sm font-semibold text-blue-700">{{ ('Hiring workspace' | t) }}</p><h1 class="mt-1 text-3xl font-bold">{{ ('Applicants' | t) }}</h1>
           <p class="mt-2 text-sm text-slate-600">{{ (total() | localNumber) }} {{ ('matching applications' | t) }}</p></div>
-        <label class="grid gap-1 text-sm font-semibold">{{ ('Pipeline stage' | t) }}
-          <select class="rounded-md border border-slate-300 bg-white px-4 py-3" [ngModel]="status()" (ngModelChange)="filter($event)">
-            <option value="">{{ ('All stages' | t) }}</option><option value="SUBMITTED">{{ ('Submitted' | t) }}</option><option value="REVIEWING">{{ ('Reviewing' | t) }}</option>
-            <option value="HIRED">{{ ('Hired' | t) }}</option><option value="REJECTED">{{ ('Rejected' | t) }}</option>
-            <option value="WITHDRAWN">{{ ('Withdrawn' | t) }}</option>
-          </select>
-        </label>
+        <div class="flex flex-wrap items-end gap-3">
+          <button type="button" class="min-h-11 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-600" (click)="exportCsv()">
+            {{ language.text('Export CSV', 'ส่งออก CSV') }}
+          </button>
+          <label class="grid gap-1 text-sm font-semibold">{{ ('Pipeline stage' | t) }}
+            <select class="rounded-md border border-slate-300 bg-white px-4 py-3" [ngModel]="status()" (ngModelChange)="filter($event)">
+              <option value="">{{ ('All stages' | t) }}</option><option value="SUBMITTED">{{ ('Submitted' | t) }}</option><option value="REVIEWING">{{ ('Reviewing' | t) }}</option>
+              <option value="HIRED">{{ ('Hired' | t) }}</option><option value="REJECTED">{{ ('Rejected' | t) }}</option>
+              <option value="WITHDRAWN">{{ ('Withdrawn' | t) }}</option>
+            </select>
+          </label>
+        </div>
       </div>
+      @if (selectedIds().size > 0) {
+        <form class="card-surface mt-4 flex flex-wrap items-end gap-3 border-blue-200 bg-blue-50/40 p-4" (ngSubmit)="applyBulk()">
+          <span class="text-sm font-bold text-blue-900">{{ selectedIds().size }} {{ language.text('selected', 'รายการที่เลือก') }}</span>
+          <select name="bulkStatus" class="rounded border bg-white px-3 py-2 text-sm" [ngModel]="bulkStatus()" (ngModelChange)="bulkStatus.set($event)">
+            <option value="REVIEWING">{{ ('Reviewing' | t) }}</option>
+            <option value="REJECTED">{{ ('Rejected' | t) }}</option>
+          </select>
+          <input type="text" name="bulkReason" required maxlength="1000" class="min-w-48 flex-1 rounded border bg-white px-3 py-2 text-sm"
+            [placeholder]="language.text('Internal note for bulk update', 'หมายเหตุภายในสำหรับการอัปเดตแบบกลุ่ม')"
+            [ngModel]="bulkReason()" (ngModelChange)="bulkReason.set($event)" />
+          <button type="submit" class="rounded bg-blue-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-50" [disabled]="saving() || !bulkReason().trim()">
+            {{ language.text('Apply bulk update', 'อัปเดตที่เลือก') }}
+          </button>
+          <button type="button" class="rounded border bg-white px-3 py-2 text-sm" (click)="clearSelection()">{{ language.text('Clear', 'ล้าง') }}</button>
+        </form>
+      }
       @if (error()) { <div role="alert" class="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">{{ (error() | systemMessage) }} <button class="ml-3 underline" (click)="load(page())">{{ ('Retry' | t) }}</button></div> }
       <section class="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(280px,1fr)_minmax(0,1.4fr)]" [attr.aria-busy]="loading()">
         <div class="space-y-3">
@@ -47,13 +70,17 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
           }
           @else {
             @for (applicant of applicants(); track applicant.id) {
-              <button class="card-surface block w-full p-5 text-left hover:border-blue-600 focus-visible:outline-2 focus-visible:outline-blue-700"
-                [class.border-blue-600]="detail()?.application?.id === applicant.id" (click)="review(applicant.id)">
-                <span class="block text-base font-bold">{{ applicant.applicantName || (('Applicant' | t)) }}</span>
-                <span class="mt-1 block break-all text-sm text-slate-500">{{ applicant.applicantEmail }}</span>
-                <span class="mt-4 inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">{{ (applicant.status | t) }}</span>
-                <span class="mt-3 block text-xs text-slate-500">{{ ('Applied' | t) }} {{ applicant.appliedAt | localDate:'mediumDate' }}</span>
-              </button>
+              <div class="card-surface flex items-start gap-3 p-5 hover:border-blue-600" [class.border-blue-600]="detail()?.application?.id === applicant.id">
+                @if (applicant.status === 'SUBMITTED' || applicant.status === 'REVIEWING') {
+                  <input type="checkbox" class="mt-1 h-4 w-4" [checked]="selectedIds().has(applicant.id)" (change)="toggleSelect(applicant.id)" [attr.aria-label]="language.text('Select applicant', 'เลือกผู้สมัคร')" />
+                }
+                <button class="block flex-1 text-left focus-visible:outline-2 focus-visible:outline-blue-700" (click)="review(applicant.id)">
+                  <span class="block text-base font-bold">{{ applicant.applicantName || (('Applicant' | t)) }}</span>
+                  <span class="mt-1 block break-all text-sm text-slate-500">{{ applicant.applicantEmail }}</span>
+                  <span class="mt-4 inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">{{ (applicant.status | t) }}</span>
+                  <span class="mt-3 block text-xs text-slate-500">{{ ('Applied' | t) }} {{ applicant.appliedAt | localDate:'mediumDate' }}</span>
+                </button>
+              </div>
             } @empty { @if (!error()) { <div class="card-surface p-8 text-center"><h2 class="font-bold">{{ ('No applicants in this stage' | t) }}</h2><p class="mt-2 text-sm text-slate-500">{{ ('Applications will appear here when candidates apply.' | t) }}</p></div> } }
           }
           <app-pagination [page]="page()" [totalPages]="totalPages()" (pageChange)="load($event)" />
@@ -120,6 +147,7 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
                 <button class="rounded-md bg-blue-800 px-5 py-3 text-sm font-bold text-white disabled:opacity-50" [disabled]="saving() || !nextStatus() || !reason().trim()">{{ ('Update stage' | t) }}</button>
               </form>
             }
+            <app-application-offers-panel [applicationId]="current.application.id" [status]="current.application.status" />
           } @else { <h2 class="font-bold">{{ ('Select an applicant' | t) }}</h2><p class="mt-2 text-sm text-slate-500">{{ ('Review their submitted profile and move them through your hiring process.' | t) }}</p> }
         </aside>
       </section>
@@ -128,6 +156,7 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
 export class ApplicantsComponent implements OnInit {
   private readonly store = inject(ApplicantsStore);
   private readonly route = inject(ActivatedRoute);
+  protected readonly language = inject(LanguageService);
   private readonly jobId = this.route.snapshot.paramMap.get('id')!;
   protected readonly applicants = this.store.applicants;
   protected readonly detail = this.store.detail;
@@ -142,6 +171,9 @@ export class ApplicantsComponent implements OnInit {
   protected readonly nextStatus = signal<ApplicationStatus | ''>('');
   protected readonly reason = signal('');
   protected readonly nextStatuses = nextApplicationStatuses;
+  protected readonly selectedIds = signal<Set<string>>(new Set());
+  protected readonly bulkStatus = signal<ApplicationStatus>('REVIEWING');
+  protected readonly bulkReason = signal('');
   ngOnInit(): void {
     void this.load(0);
     const applicationId=this.route.snapshot.queryParamMap?.get('applicationId');
@@ -149,10 +181,35 @@ export class ApplicantsComponent implements OnInit {
   }
   protected filter(status: string): void {
     this.clearForm();
+    this.clearSelection();
     void this.store.filter(this.jobId, status);
   }
   protected load(page: number): Promise<void> { return this.store.load(this.jobId, page); }
   protected review(id: string): Promise<void> { this.clearForm(); return this.store.review(id); }
+  protected toggleSelect(id: string): void {
+    const next = new Set(this.selectedIds());
+    if (next.has(id)) next.delete(id); else next.add(id);
+    this.selectedIds.set(next);
+  }
+  protected clearSelection(): void { this.selectedIds.set(new Set()); this.bulkReason.set(''); }
+  protected async applyBulk(): Promise<void> {
+    const selected = this.selectedIds();
+    const items = this.applicants()
+      .filter(a => selected.has(a.id))
+      .map(a => ({ applicationId: a.id, expectedStatus: a.status }));
+    const res = await this.store.bulkMove(this.jobId, items, this.bulkStatus(), this.bulkReason());
+    if (res) this.clearSelection();
+  }
+  protected async exportCsv(): Promise<void> {
+    const blob = await this.store.exportCsv(this.jobId);
+    if (!blob || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `applicants-${this.jobId}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
   protected async move(): Promise<void> {
     const selected = this.detail()?.application.id;
     const next = this.nextStatus(), reason = this.reason();

@@ -88,6 +88,7 @@ import { NotificationBadgeComponent } from '../../notifications/notification-bad
                   <a routerLink="/employer/candidates" (click)="closeMenus()" class="block rounded px-3 py-2 hover:bg-slate-50">{{ language.text('Find candidates','ค้นหาผู้สมัคร') }}</a>
                   <a routerLink="/employer/manage-jobs" class="block rounded px-3 py-2 hover:bg-slate-50">{{ language.text('Manage jobs', 'จัดการงาน') }}</a>
                   <a routerLink="/employer/interviews" (click)="closeMenus()" class="block rounded px-3 py-2">{{ language.text('Interviews', 'สัมภาษณ์งาน') }}</a>
+                  <a routerLink="/employer/team" (click)="closeMenus()" class="block rounded px-3 py-2 hover:bg-slate-50">{{ language.text('Hiring team', 'ทีมงานสรรหา') }}</a>
                   <a routerLink="/employer/settings" class="block rounded px-3 py-2 hover:bg-slate-50">{{ language.text('Company settings', 'ตั้งค่าบริษัท') }}</a>
                 }
                 @if (auth.isAdmin()) {
