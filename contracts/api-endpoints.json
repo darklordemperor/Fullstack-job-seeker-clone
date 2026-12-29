@@ -1,5 +1,5 @@
 {
-  "endpointCount": 151,
+  "endpointCount": 152,
   "endpoints": [
     {
       "method": "POST",
@@ -390,6 +390,11 @@
       "method": "PUT",
       "path": "/api/employer/jobs/{jobId}/screening-questions",
       "controller": "ScreeningController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/employer/jobs/{jobId}/tags",
+      "controller": "ApplicantTagNoteController"
     },
     {
       "method": "GET",

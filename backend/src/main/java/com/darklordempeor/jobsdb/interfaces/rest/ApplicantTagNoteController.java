@@ -38,6 +38,12 @@ public class ApplicantTagNoteController {
         return ApiResponse.success(useCase.listEmployerTags(UUID.fromString(principal.getName()), applicationId), "Tags loaded");
     }
 
+    @GetMapping("/api/employer/jobs/{jobId}/tags")
+    @Operation(summary = "List all private employer tags grouped by application ID for an owned job")
+    public ApiResponse<Map<UUID, List<String>>> listJobTags(Principal principal, @PathVariable UUID jobId) {
+        return ApiResponse.success(useCase.listJobTags(UUID.fromString(principal.getName()), jobId), "Job tags loaded");
+    }
+
     @PostMapping("/api/employer/applications/{applicationId}/tags")
     @Operation(summary = "Attach a private employer tag to an application")
     public ApiResponse<List<String>> addTag(

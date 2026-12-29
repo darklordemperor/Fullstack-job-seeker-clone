@@ -3,7 +3,10 @@ package com.darklordempeor.jobsdb.infrastructure.persistence.adapter;
 import com.darklordempeor.jobsdb.application.port.ApplicantTagNotePort;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -39,6 +42,26 @@ public class JdbcApplicantTagNoteAdapter implements ApplicantTagNotePort {
                 "select tag from applicant_tags where application_id = ? order by tag asc",
                 String.class,
                 applicationId);
+    }
+
+    @Override
+    public Map<UUID, List<String>> listTagsByJob(UUID employerId, UUID jobId) {
+        Map<UUID, List<String>> grouped = new LinkedHashMap<>();
+        jdbc.query(
+                """
+                select t.application_id, t.tag
+                from applicant_tags t
+                join applications a on a.id = t.application_id
+                join jobs j on j.id = a.job_id
+                where a.job_id = ? and j.employer_id = ?
+                order by t.tag asc
+                """,
+                rs -> {
+                    UUID appId = rs.getObject("application_id", UUID.class);
+                    grouped.computeIfAbsent(appId, k -> new ArrayList<>()).add(rs.getString("tag"));
+                },
+                jobId, employerId);
+        return grouped;
     }
 
     @Override

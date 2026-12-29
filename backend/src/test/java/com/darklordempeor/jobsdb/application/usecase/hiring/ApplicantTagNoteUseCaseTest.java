@@ -13,6 +13,7 @@ import com.darklordempeor.jobsdb.domain.exception.ConflictException;
 import com.darklordempeor.jobsdb.domain.exception.DomainException;
 import com.darklordempeor.jobsdb.domain.exception.ResourceNotFoundException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,9 @@ class ApplicantTagNoteUseCaseTest {
 
         when(port.findOwners(appId)).thenReturn(Optional.of(new ApplicantTagNotePort.Owners(appId, employerId, candidateId)));
         when(port.listTags(appId)).thenReturn(List.of("Strong Java"));
+        UUID jobId = UUID.randomUUID();
+        when(port.listTagsByJob(employerId, jobId)).thenReturn(Map.of(appId, List.of("Strong Java")));
+        assertEquals(Map.of(appId, List.of("Strong Java")), useCase.listJobTags(employerId, jobId));
 
         assertEquals(List.of("Strong Java"), useCase.listEmployerTags(employerId, appId));
         useCase.addEmployerTag(employerId, appId, "  Top Pick  ");

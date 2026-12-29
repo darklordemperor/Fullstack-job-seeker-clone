@@ -3,7 +3,9 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
 import { LocaleDatePipe } from '../../../core/i18n/locale-date.pipe';
 import { LanguageService } from '../../../core/i18n/language.service';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { APPLICANT_TAG_NOTE_REPOSITORY } from '../../../core/di/repository.tokens';
 import { ResumeDownloadComponent } from '../../../shared/ui/resume-download.component';
 
 import { FormsModule } from '@angular/forms';
@@ -33,6 +35,17 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
           <button type="button" class="min-h-11 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-blue-600" (click)="exportCsv()">
             {{ language.text('Export CSV', 'ส่งออก CSV') }}
           </button>
+          <label class="grid gap-1 text-sm font-semibold">{{ language.text('Search applicant', 'ค้นหาผู้สมัคร') }}
+            <input type="search" class="rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm" [placeholder]="language.text('Name or email…', 'ชื่อหรืออีเมล…')" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)" />
+          </label>
+          @if (availableTags().length) {
+            <label class="grid gap-1 text-sm font-semibold">{{ language.text('Filter by tag', 'กรองตามแท็ก') }}
+              <select class="rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm" [ngModel]="selectedTag()" (ngModelChange)="selectedTag.set($event)">
+                <option value="">{{ language.text('All tags', 'ทุกแท็ก') }}</option>
+                @for (tag of availableTags(); track tag) { <option [value]="tag">{{ tag }}</option> }
+              </select>
+            </label>
+          }
           <label class="grid gap-1 text-sm font-semibold">{{ ('Pipeline stage' | t) }}
             <select class="rounded-md border border-slate-300 bg-white px-4 py-3" [ngModel]="status()" (ngModelChange)="filter($event)">
               <option value="">{{ ('All stages' | t) }}</option><option value="SUBMITTED">{{ ('Submitted' | t) }}</option><option value="REVIEWING">{{ ('Reviewing' | t) }}</option>
@@ -73,7 +86,7 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
             }
           }
           @else {
-            @for (applicant of applicants(); track applicant.id) {
+            @for (applicant of visibleApplicants(); track applicant.id) {
               <div class="card-surface flex items-start gap-3 p-5 hover:border-blue-600" [class.border-blue-600]="detail()?.application?.id === applicant.id">
                 @if (applicant.status === 'SUBMITTED' || applicant.status === 'REVIEWING') {
                   <input type="checkbox" class="mt-1 h-4 w-4" [checked]="selectedIds().has(applicant.id)" (change)="toggleSelect(applicant.id)" [attr.aria-label]="language.text('Select applicant', 'เลือกผู้สมัคร')" />
@@ -82,6 +95,13 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
                   <span class="block text-base font-bold">{{ applicant.applicantName || (('Applicant' | t)) }}</span>
                   <span class="mt-1 block break-all text-sm text-slate-500">{{ applicant.applicantEmail }}</span>
                   <span class="mt-4 inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">{{ (applicant.status | t) }}</span>
+                  @if (tagsFor(applicant.id).length) {
+                    <span class="mt-2 flex flex-wrap gap-1">
+                      @for (t of tagsFor(applicant.id); track t) {
+                        <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">#{{ t }}</span>
+                      }
+                    </span>
+                  }
                   <span class="mt-3 block text-xs text-slate-500">{{ ('Applied' | t) }} {{ applicant.appliedAt | localDate:'mediumDate' }}</span>
                 </button>
               </div>
@@ -164,9 +184,29 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
 export class ApplicantsComponent implements OnInit {
   private readonly store = inject(ApplicantsStore);
   private readonly route = inject(ActivatedRoute);
+  private readonly tagRepo = inject(APPLICANT_TAG_NOTE_REPOSITORY, { optional: true });
   protected readonly language = inject(LanguageService);
   private readonly jobId = this.route.snapshot.paramMap.get('id')!;
   protected readonly applicants = this.store.applicants;
+  protected readonly searchQuery = signal('');
+  protected readonly selectedTag = signal('');
+  protected readonly jobTags = signal<Record<string, string[]>>({});
+  protected readonly availableTags = computed(() => {
+    const unique = new Set<string>();
+    for (const list of Object.values(this.jobTags())) {
+      for (const tag of list) unique.add(tag);
+    }
+    return Array.from(unique).sort();
+  });
+  protected readonly visibleApplicants = computed(() => {
+    const q = this.searchQuery().trim().toLowerCase();
+    const tag = this.selectedTag();
+    return this.applicants().filter(a => {
+      if (q && !(a.applicantName ?? '').toLowerCase().includes(q) && !(a.applicantEmail ?? '').toLowerCase().includes(q)) return false;
+      if (tag && !(this.jobTags()[a.id] ?? []).includes(tag)) return false;
+      return true;
+    });
+  });
   protected readonly detail = this.store.detail;
   protected readonly status = this.store.status;
   protected readonly page = this.store.page;
@@ -184,8 +224,20 @@ export class ApplicantsComponent implements OnInit {
   protected readonly bulkReason = signal('');
   ngOnInit(): void {
     void this.load(0);
+    void this.loadJobTags();
     const applicationId=this.route.snapshot.queryParamMap?.get('applicationId');
     if (applicationId) void this.review(applicationId);
+  }
+  private async loadJobTags(): Promise<void> {
+    if (!this.tagRepo?.listJobTags) return;
+    try {
+      this.jobTags.set(await firstValueFrom(this.tagRepo.listJobTags(this.jobId)));
+    } catch {
+      // ignore transient tag lookup failure
+    }
+  }
+  protected tagsFor(applicationId: string): string[] {
+    return this.jobTags()[applicationId] ?? [];
   }
   protected filter(status: string): void {
     this.clearForm();

@@ -6,6 +6,7 @@ import com.darklordempeor.jobsdb.domain.exception.DomainException;
 import com.darklordempeor.jobsdb.domain.exception.ResourceNotFoundException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +28,11 @@ public class ApplicantTagNoteUseCase {
     public List<String> listEmployerTags(UUID employerId, UUID applicationId) {
         requireEmployer(employerId, applicationId);
         return port.listTags(applicationId);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, List<String>> listJobTags(UUID employerId, UUID jobId) {
+        return port.listTagsByJob(employerId, jobId);
     }
 
     public List<String> addEmployerTag(UUID employerId, UUID applicationId, String rawTag) {
