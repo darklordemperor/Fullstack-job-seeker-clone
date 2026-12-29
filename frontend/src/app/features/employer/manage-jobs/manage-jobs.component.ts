@@ -1,5 +1,6 @@
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
+import { LanguageService } from '../../../core/i18n/language.service';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -50,6 +51,8 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
                 <button type="button" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold" (click)="setStatus(job, 'CLOSED')">{{ ('Close' | t) }}</button>
               }
               <a [routerLink]="['/employer/applicants', job.id]" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold">{{ ('Applicants' | t) }}</a>
+              <button type="button" class="rounded border border-slate-300 px-3 py-2 text-sm font-semibold" (click)="cloneJob(job)">{{ language.text('Clone', 'คัดลอก') }}</button>
+              <button type="button" class="rounded border border-blue-700 px-3 py-2 text-sm font-semibold text-blue-800" (click)="renewJob(job)">{{ language.text('Renew 30d', 'ต่ออายุ 30 วัน') }}</button>
             </div>
           </article>
         }
@@ -60,6 +63,7 @@ import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.componen
 export class ManageJobsComponent implements OnInit {
   private readonly repository = inject(EMPLOYER_REPOSITORY);
   private readonly toast = inject(ToastService);
+  protected readonly language = inject(LanguageService);
   protected readonly jobs = signal<Job[]>([]);
   protected readonly error = signal(false);
   protected readonly loading = signal(false);
@@ -75,6 +79,28 @@ export class ManageJobsComponent implements OnInit {
       await this.loadJobs();
     } catch (error) {
       this.toast.error(error instanceof Error ? error.message : 'Unable to update job status');
+    }
+  }
+
+  protected async cloneJob(job: Job): Promise<void> {
+    if (!this.repository.cloneJob) return;
+    try {
+      await firstValueFrom(this.repository.cloneJob(job.id));
+      this.toast.success(this.language.text('Job cloned as draft.', 'คัดลอกประกาศงานเป็นฉบับร่างแล้ว'));
+      await this.loadJobs();
+    } catch (error) {
+      this.toast.error(error instanceof Error ? error.message : 'Unable to clone job');
+    }
+  }
+
+  protected async renewJob(job: Job): Promise<void> {
+    if (!this.repository.renewJob) return;
+    try {
+      await firstValueFrom(this.repository.renewJob(job.id, 30));
+      this.toast.success(this.language.text('Job renewed for 30 days.', 'ต่ออายุประกาศงานอีก 30 วันแล้ว'));
+      await this.loadJobs();
+    } catch (error) {
+      this.toast.error(error instanceof Error ? error.message : 'Unable to renew job');
     }
   }
 

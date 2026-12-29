@@ -82,4 +82,10 @@ export class EmployerRepository implements EmployerRepositoryPort {
       responseType: 'blob',
     });
   }
+  cloneJob(id: string): Observable<Job> {
+    return this.http.post<ApiResponse<Job>>(`${this.apiUrl}/employer/jobs/${id}/clone`, {}).pipe(map(r => r.data));
+  }
+  renewJob(id: string, days = 30): Observable<Job> {
+    return this.http.post<ApiResponse<Job>>(`${this.apiUrl}/employer/jobs/${id}/renew`, {}, { params: { days } }).pipe(map(r => r.data));
+  }
 }

@@ -19,4 +19,6 @@ export interface EmployerRepositoryPort {
   moveApplicant(id: string, expectedStatus: ApplicationStatus, status: ApplicationStatus, reason: string): Observable<JobApplication>;
   bulkMoveApplicants?(jobId: string, items: { applicationId: string; expectedStatus: ApplicationStatus }[], status: ApplicationStatus, reason: string): Observable<{ updated: JobApplication[]; failed: { applicationId: string; reason: string }[] }>;
   exportApplicantsCsv?(jobId: string, status?: string): Observable<Blob>;
+  cloneJob?(id: string): Observable<Job>;
+  renewJob?(id: string, days?: number): Observable<Job>;
 }
