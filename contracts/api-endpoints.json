@@ -1,5 +1,5 @@
 {
-  "endpointCount": 142,
+  "endpointCount": 143,
   "endpoints": [
     {
       "method": "POST",
@@ -180,6 +180,11 @@
       "method": "GET",
       "path": "/api/employer/applications/{applicationId}",
       "controller": "HiringController"
+    },
+    {
+      "method": "GET",
+      "path": "/api/employer/applications/{applicationId}/candidate-links",
+      "controller": "CandidateLinksController"
     },
     {
       "method": "POST",

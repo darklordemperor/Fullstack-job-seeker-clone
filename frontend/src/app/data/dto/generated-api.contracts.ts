@@ -42,6 +42,7 @@ export const API_ENDPOINTS: readonly ApiEndpointContract[] = [
   { method: 'GET', path: '/api/employer/analytics', controller: 'HiringAnalyticsController' },
   { method: 'GET', path: '/api/employer/analytics/export.csv', controller: 'HiringAnalyticsController' },
   { method: 'GET', path: '/api/employer/applications/{applicationId}', controller: 'HiringController' },
+  { method: 'GET', path: '/api/employer/applications/{applicationId}/candidate-links', controller: 'CandidateLinksController' },
   { method: 'POST', path: '/api/employer/applications/{applicationId}/interviews', controller: 'InterviewController' },
   { method: 'GET', path: '/api/employer/applications/{applicationId}/offers', controller: 'OfferController' },
   { method: 'POST', path: '/api/employer/applications/{applicationId}/offers', controller: 'OfferController' },

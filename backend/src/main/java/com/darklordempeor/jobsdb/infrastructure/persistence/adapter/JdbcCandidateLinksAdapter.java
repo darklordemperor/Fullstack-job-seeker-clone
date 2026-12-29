@@ -48,4 +48,17 @@ public class JdbcCandidateLinksAdapter implements CandidateLinksPort {
                 candidateId, portfolioUrl, githubUrl, linkedinUrl, Timestamp.from(now));
         return new CandidateLinksView(portfolioUrl, githubUrl, linkedinUrl, now);
     }
+
+    @Override
+    public Optional<UUID> findCandidateIdIfEmployerOwnsApplication(UUID employerId, UUID applicationId) {
+        return jdbc.query(
+                """
+                select a.job_seeker_id
+                from applications a
+                join jobs j on j.id = a.job_id
+                where a.id = ? and j.employer_id = ?
+                """,
+                (rs, rowNum) -> rs.getObject("job_seeker_id", UUID.class),
+                applicationId, employerId).stream().findFirst();
+    }
 }

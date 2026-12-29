@@ -16,12 +16,13 @@ import { ApplicationOffersPanelComponent } from './application-offers-panel.comp
 import { EmployerScreeningAnswersComponent } from './employer-screening-answers.component';
 import { ApplicantTagsPanelComponent } from './applicant-tags-panel.component';
 import { ScorecardSummaryBadgeComponent } from './scorecard-summary-badge.component';
+import { ApplicantLinksBadgesComponent } from './applicant-links-badges.component';
 import { nextApplicationStatuses } from '../../../domain/application-transitions';
 
 @Component({
   selector: 'app-applicants', standalone: true,
   providers: [ApplicantsStore],
-  imports: [SystemMessagePipe,TranslatePipe,LocaleNumberPipe,LocaleDatePipe,PaginationComponent, FormsModule, RouterLink, ResumeDownloadComponent, SkeletonComponent, ApplicationOffersPanelComponent, EmployerScreeningAnswersComponent, ApplicantTagsPanelComponent, ScorecardSummaryBadgeComponent],
+  imports: [SystemMessagePipe,TranslatePipe,LocaleNumberPipe,LocaleDatePipe,PaginationComponent, FormsModule, RouterLink, ResumeDownloadComponent, SkeletonComponent, ApplicationOffersPanelComponent, EmployerScreeningAnswersComponent, ApplicantTagsPanelComponent, ScorecardSummaryBadgeComponent, ApplicantLinksBadgesComponent],
   template: `
     <main class="shell py-8">
       <a routerLink="/employer/manage-jobs" class="text-sm font-semibold text-blue-800">{{ ('← Manage jobs' | t) }}</a>
@@ -116,6 +117,7 @@ import { nextApplicationStatuses } from '../../../domain/application-transitions
             <p class="mt-1 text-sm text-slate-500">{{ current.application.jobTitle }}</p>
               <a routerLink="/employer/messages" [queryParams]="{applicationId:current.application.id}" class="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-blue-800 underline">{{ ('Messages' | t) }}</a>
             <app-scorecard-summary-badge [applicationId]="current.application.id" />
+            <app-applicant-links-badges [applicationId]="current.application.id" />
             @if (current.resume; as resume) { <div class="mt-4"><p class="mb-2 text-xs font-semibold text-slate-600">{{ ('PDF preserved at submission' | t) }}</p><app-resume-download [resume]="resume" [applicationId]="current.application.id" [employer]="true" /></div> }
             @if (current.submission; as submission) {
               <p class="mt-5 text-xs font-semibold uppercase tracking-wide text-blue-700">{{ ('Profile submitted' | t) }} {{ submission.capturedAt | localDate:'mediumDate' }}</p>

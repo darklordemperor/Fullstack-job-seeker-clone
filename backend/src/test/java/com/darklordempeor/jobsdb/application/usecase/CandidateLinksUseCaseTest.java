@@ -11,6 +11,7 @@ import com.darklordempeor.jobsdb.application.model.CandidateLinksModels.Candidat
 import com.darklordempeor.jobsdb.application.model.CandidateLinksModels.UpdateCandidateLinksCommand;
 import com.darklordempeor.jobsdb.application.port.CandidateLinksPort;
 import com.darklordempeor.jobsdb.domain.exception.DomainException;
+import com.darklordempeor.jobsdb.domain.exception.ResourceNotFoundException;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -65,5 +66,19 @@ class CandidateLinksUseCaseTest {
         assertThatThrownBy(() -> useCase.update(candidateId, new UpdateCandidateLinksCommand(null, tooLong, null)))
                 .isInstanceOf(DomainException.class)
                 .hasMessageContaining("500");
+    }
+
+    @Test
+    void returnsLinksForOwningEmployerAndRejectsNonOwner() {
+        UUID employerId = UUID.randomUUID();
+        UUID appId = UUID.randomUUID();
+        when(port.findCandidateIdIfEmployerOwnsApplication(employerId, appId)).thenReturn(Optional.of(candidateId));
+        when(port.findByCandidateId(candidateId)).thenReturn(Optional.of(
+                new CandidateLinksView("https://me.dev", null, null, Instant.now())));
+        assertThat(useCase.getForEmployerApplication(employerId, appId).portfolioUrl()).isEqualTo("https://me.dev");
+
+        when(port.findCandidateIdIfEmployerOwnsApplication(employerId, appId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> useCase.getForEmployerApplication(employerId, appId))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 }

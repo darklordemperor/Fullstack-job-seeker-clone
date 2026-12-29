@@ -18,4 +18,8 @@ export class CandidateLinksRepository implements CandidateLinksRepositoryPort {
   saveLinks(links: { portfolioUrl: string | null; githubUrl: string | null; linkedinUrl: string | null }): Observable<CandidateLinks> {
     return this.http.put<ApiResponse<CandidateLinks>>(this.api, links).pipe(map(r => r.data));
   }
+
+  getForEmployerApplication(applicationId: string): Observable<CandidateLinks> {
+    return this.http.get<ApiResponse<CandidateLinks>>(`${environment.apiUrl}/employer/applications/${encodeURIComponent(applicationId)}/candidate-links`).pipe(map(r => r.data));
+  }
 }

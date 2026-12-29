@@ -4,6 +4,7 @@ import com.darklordempeor.jobsdb.application.model.CandidateLinksModels.Candidat
 import com.darklordempeor.jobsdb.application.model.CandidateLinksModels.UpdateCandidateLinksCommand;
 import com.darklordempeor.jobsdb.application.port.CandidateLinksPort;
 import com.darklordempeor.jobsdb.domain.exception.DomainException;
+import com.darklordempeor.jobsdb.domain.exception.ResourceNotFoundException;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -23,6 +24,13 @@ public class CandidateLinksUseCase {
     public CandidateLinksView get(UUID candidateId) {
         return port.findByCandidateId(candidateId)
                 .orElse(new CandidateLinksView(null, null, null, null));
+    }
+
+    @Transactional(readOnly = true)
+    public CandidateLinksView getForEmployerApplication(UUID employerId, UUID applicationId) {
+        UUID candidateId = port.findCandidateIdIfEmployerOwnsApplication(employerId, applicationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Application not found"));
+        return get(candidateId);
     }
 
     public CandidateLinksView update(UUID candidateId, UpdateCandidateLinksCommand cmd) {
