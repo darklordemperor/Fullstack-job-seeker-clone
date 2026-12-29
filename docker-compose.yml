@@ -73,6 +73,19 @@ services:
       - "127.0.0.1:1125:1025"
       - "127.0.0.1:8125:8025"
 
+  minio:
+    image: minio/minio:latest
+    profiles: [storage]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio_data:/data
+
   frontend:
     build:
       context: ./frontend
@@ -88,3 +101,4 @@ volumes:
   postgres_data:
   pgadmin_data:
   uploads_data:
+  minio_data:
