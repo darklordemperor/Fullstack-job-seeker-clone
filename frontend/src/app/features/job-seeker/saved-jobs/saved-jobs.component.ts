@@ -3,8 +3,9 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { LocaleNumberPipe } from '../../../core/i18n/locale-number.pipe';
 import { LocaleDatePipe } from '../../../core/i18n/locale-date.pipe';
 
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { LanguageService } from '../../../core/i18n/language.service';
 import { PaginationComponent } from '../../../shared/ui/pagination/pagination.component';
 import { SkeletonComponent } from '../../../shared/ui/skeleton/skeleton.component';
 import { SavedJobsStore } from './saved-jobs.store';
@@ -47,7 +48,50 @@ import { SavedJobsStore } from './saved-jobs.store';
           <button type="button" class="mt-4 rounded-lg border px-5 py-3 font-semibold text-[#174ea6]" (click)="store.load()">{{ ('Retry' | t) }}</button>
         </section>
       } @else if (store.jobs().length) {
-        <p class="mb-4 text-sm text-slate-600">{{ (store.total() | localNumber) }} {{ ('saved' | t) }} {{ store.total() === 1 ? (('job' | t)) : (('jobs' | t)) }}</p>
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm text-slate-600">{{ (store.total() | localNumber) }} {{ ('saved' | t) }} {{ store.total() === 1 ? (('job' | t)) : (('jobs' | t)) }}</p>
+          @if (selectedIds().length) {
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" class="rounded-lg bg-[#174ea6] px-4 py-2 text-xs font-bold text-white disabled:opacity-50" [disabled]="comparedJobs().length < 2" (click)="comparing.set(!comparing())">
+                {{ comparing() ? language.text('Hide comparison', 'ซ่อนตารางเปรียบเทียบ') : language.text('Compare selected (' + selectedIds().length + '/3)', 'เปรียบเทียบที่เลือก (' + selectedIds().length + '/3)') }}
+              </button>
+              <button type="button" class="text-xs font-semibold text-slate-600 underline" (click)="clearSelection()">{{ language.text('Clear', 'ล้าง') }}</button>
+            </div>
+          }
+        </div>
+        @if (comparing() && comparedJobs().length >= 2) {
+          <section class="card-surface mb-6 overflow-x-auto p-5" [attr.aria-label]="language.text('Job comparison', 'เปรียบเทียบงาน')">
+            <h2 class="text-base font-bold">{{ language.text('Side-by-side comparison', 'เปรียบเทียบงานแบบเคียงข้าง') }}</h2>
+            <table class="mt-3 w-full text-left text-sm">
+              <thead>
+                <tr class="border-b text-xs uppercase text-slate-500">
+                  <th class="py-2 pr-4">{{ language.text('Field', 'หัวข้อ') }}</th>
+                  @for (job of comparedJobs(); track job.jobId) {
+                    <th class="py-2 pr-4 font-bold text-slate-900">{{ job.title }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody class="divide-y">
+                <tr>
+                  <td class="py-2 pr-4 font-semibold text-slate-600">{{ language.text('Company', 'บริษัท') }}</td>
+                  @for (job of comparedJobs(); track job.jobId) { <td class="py-2 pr-4">{{ job.companyName }}</td> }
+                </tr>
+                <tr>
+                  <td class="py-2 pr-4 font-semibold text-slate-600">{{ language.text('Location', 'สถานที่') }}</td>
+                  @for (job of comparedJobs(); track job.jobId) { <td class="py-2 pr-4">{{ job.location || '—' }}</td> }
+                </tr>
+                <tr>
+                  <td class="py-2 pr-4 font-semibold text-slate-600">{{ language.text('Status', 'สถานะ') }}</td>
+                  @for (job of comparedJobs(); track job.jobId) { <td class="py-2 pr-4">{{ job.status }}</td> }
+                </tr>
+                <tr>
+                  <td class="py-2 pr-4 font-semibold text-slate-600">{{ language.text('Saved date', 'วันที่บันทึก') }}</td>
+                  @for (job of comparedJobs(); track job.jobId) { <td class="py-2 pr-4">{{ job.savedAt | localDate:'mediumDate' }}</td> }
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        }
         <div class="grid gap-4">
           @for (job of store.jobs(); track job.jobId) {
             <article class="card-surface flex min-w-0 flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
@@ -70,6 +114,12 @@ import { SavedJobsStore } from './saved-jobs.store';
 
                   {{ store.removing() === job.jobId ? (('Removing…' | t)) : (('Remove' | t)) }}
                 </button>
+                <button type="button" class="rounded-lg border px-4 py-2 text-xs font-semibold disabled:opacity-50"
+                  [class]="isSelected(job.jobId) ? 'border-[#174ea6] bg-blue-50 text-[#174ea6]' : 'border-slate-300 text-slate-700'"
+                  [disabled]="!isSelected(job.jobId) && selectedIds().length >= 3"
+                  (click)="toggleCompare(job.jobId)">
+                  {{ isSelected(job.jobId) ? language.text('Selected for compare', 'เลือกเปรียบเทียบแล้ว') : language.text('Compare', 'เปรียบเทียบ') }}
+                </button>
               </div>
             </article>
           }
@@ -90,5 +140,32 @@ import { SavedJobsStore } from './saved-jobs.store';
 })
 export class SavedJobsComponent implements OnInit {
   protected readonly store = inject(SavedJobsStore);
+  protected readonly language = inject(LanguageService);
+  protected readonly selectedIds = signal<string[]>([]);
+  protected readonly comparing = signal(false);
+  protected readonly comparedJobs = computed(() =>
+    this.store.jobs().filter(j => this.selectedIds().includes(j.jobId)),
+  );
+
   ngOnInit(): void { void this.store.load(0); }
+
+  protected isSelected(jobId: string): boolean {
+    return this.selectedIds().includes(jobId);
+  }
+
+  protected toggleCompare(jobId: string): void {
+    const current = this.selectedIds();
+    if (current.includes(jobId)) {
+      const next = current.filter(id => id !== jobId);
+      this.selectedIds.set(next);
+      if (next.length < 2) this.comparing.set(false);
+    } else if (current.length < 3) {
+      this.selectedIds.set([...current, jobId]);
+    }
+  }
+
+  protected clearSelection(): void {
+    this.selectedIds.set([]);
+    this.comparing.set(false);
+  }
 }
