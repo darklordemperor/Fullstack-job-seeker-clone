@@ -35,8 +35,9 @@ public class JobsController {
             @RequestParam(required=false) String currency,
             @RequestParam(required=false) com.darklordempeor.jobsdb.domain.model.EmploymentType employmentType,
             @RequestParam(required=false) com.darklordempeor.jobsdb.domain.model.WorkMode workMode,
-            @RequestParam(defaultValue="NEWEST") com.darklordempeor.jobsdb.domain.model.JobSort sort) {
-		var result = jobs.browse(page, size,new com.darklordempeor.jobsdb.domain.model.JobCriteria(q,location,salaryMin,salaryMax,currency,employmentType,workMode,sort));
+            @RequestParam(defaultValue="NEWEST") com.darklordempeor.jobsdb.domain.model.JobSort sort,
+            @RequestParam(required=false) Integer postedWithinDays) {
+		var result = jobs.browse(page, size,new com.darklordempeor.jobsdb.domain.model.JobCriteria(q,location,salaryMin,salaryMax,currency,employmentType,workMode,sort,postedWithinDays));
 		return ApiResponse.success(new PagedResponse<>(mapper.toResponses(result.content()), result.totalElements(), result.totalPages(), result.page()), "Jobs loaded");
 	}
 

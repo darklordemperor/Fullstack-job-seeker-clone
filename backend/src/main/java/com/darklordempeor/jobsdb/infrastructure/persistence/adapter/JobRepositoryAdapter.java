@@ -41,12 +41,18 @@ public class JobRepositoryAdapter implements JobRepository {
 		return countMatching(new com.darklordempeor.jobsdb.domain.model.JobCriteria(query,location,null,null,"",null,null,null));
 	}
     public List<Job> search(com.darklordempeor.jobsdb.domain.model.JobCriteria criteria,int page,int size) {
-        var args=new java.util.ArrayList<Object>(java.util.Arrays.asList(JobSearchSql.values(criteria))); args.add(size);args.add((long)page*size);
+        var args=new java.util.ArrayList<Object>(java.util.Arrays.asList(JobSearchSql.values(criteria)));
+        args.add(criteria.postedWithinDays()); args.add(criteria.postedWithinDays());
+        args.add(size); args.add((long)page*size);
         return jdbc.query("select j.* from jobs j "+JobSearchSql.CRITERIA+" where j.status='ACTIVE' and "+JobSearchSql.MATCH+
+            " and (?::integer is null or j.created_at >= now() - make_interval(days => ?::integer))"+
             " order by "+JobSearchSql.order(criteria.sort())+" limit ? offset ?",JobSearchSql::row,args.toArray());
     }
     public long countMatching(com.darklordempeor.jobsdb.domain.model.JobCriteria criteria) {
-        return jdbc.queryForObject("select count(*) from jobs j "+JobSearchSql.CRITERIA+" where j.status='ACTIVE' and "+JobSearchSql.MATCH,Long.class,JobSearchSql.values(criteria));
+        var args=new java.util.ArrayList<Object>(java.util.Arrays.asList(JobSearchSql.values(criteria)));
+        args.add(criteria.postedWithinDays()); args.add(criteria.postedWithinDays());
+        return jdbc.queryForObject("select count(*) from jobs j "+JobSearchSql.CRITERIA+" where j.status='ACTIVE' and "+JobSearchSql.MATCH+
+            " and (?::integer is null or j.created_at >= now() - make_interval(days => ?::integer))",Long.class,args.toArray());
     }
 
 	@Override

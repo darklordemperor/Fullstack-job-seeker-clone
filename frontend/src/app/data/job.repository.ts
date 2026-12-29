@@ -22,7 +22,7 @@ export class JobRepository implements JobRepositoryPort {
     let params = new HttpParams().set('page', filters.page ?? 0).set('size', filters.size ?? 8);
     if (filters.q) params = params.set('q', filters.q);
     if (filters.location) params = params.set('location', filters.location);
-    for(const key of ['salaryMin','salaryMax','currency','employmentType','workMode','sort'] as const){
+    for(const key of ['salaryMin','salaryMax','currency','employmentType','workMode','sort','postedWithinDays'] as const){
       const value=filters[key];if(value!==null&&value!==undefined&&value!=='')params=params.set(key,value);
     }
     return this.http.get<ApiResponse<PagedResponse<Job>>>(`${this.apiUrl}/jobs`, { params }).pipe(map(response => response.data));

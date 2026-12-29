@@ -55,7 +55,15 @@ import { JobArrangementFieldsComponent,jobAttributeLabel } from '../../../../sha
               <label class="grid min-w-0 gap-2 text-sm">{{ language.text('Maximum salary','เงินเดือนสูงสุด') }}<input type="number" min="0" max="2147483647" step="1" name="salaryMax" class="h-11 min-w-0 rounded-md bg-white px-3 text-slate-900" [ngModel]="salaryMax()" (ngModelChange)="salaryMax.set($event)"></label>
               <label class="grid min-w-0 gap-2 text-sm">{{ language.text('Currency','สกุลเงิน') }}<input name="currency" maxlength="3" placeholder="THB" class="h-11 min-w-0 rounded-md bg-white px-3 uppercase text-slate-900" [ngModel]="currency()" (ngModelChange)="currency.set($event)"></label>
             </div>
-            <label class="grid min-w-0 gap-2 text-sm">{{ language.text('Sort by','เรียงตาม') }}<select name="sort" class="h-11 min-w-0 rounded-md bg-white px-3 text-slate-900" [ngModel]="sort()" (ngModelChange)="sort.set($event)">@for(value of sorts;track value){<option [ngValue]="value">{{ label(value) }}</option>}</select></label>
+            <div class="grid min-w-0 gap-3 sm:grid-cols-2">
+              <label class="grid min-w-0 gap-2 text-sm">{{ language.text('Sort by','เรียงตาม') }}<select name="sort" class="h-11 min-w-0 rounded-md bg-white px-3 text-slate-900" [ngModel]="sort()" (ngModelChange)="sort.set($event)">@for(value of sorts;track value){<option [ngValue]="value">{{ label(value) }}</option>}</select></label>
+              <label class="grid min-w-0 gap-2 text-sm">{{ language.text('Posted within','ประกาศภายใน') }}<select name="postedWithinDays" class="h-11 min-w-0 rounded-md bg-white px-3 text-slate-900" [ngModel]="postedWithinDays()" (ngModelChange)="postedWithinDays.set($event)">
+                <option [ngValue]="null">{{ language.text('Any time','ทุกช่วงเวลา') }}</option>
+                <option [ngValue]="1">{{ language.text('Last 24 hours','24 ชั่วโมงล่าสุด') }}</option>
+                <option [ngValue]="7">{{ language.text('Last 7 days','7 วันล่าสุด') }}</option>
+                <option [ngValue]="30">{{ language.text('Last 30 days','30 วันล่าสุด') }}</option>
+              </select></label>
+            </div>
             <p class="text-xs">{{ language.text('Salary ranges overlap inclusively. Salary sorting requires one currency and uses the advertised minimum; undisclosed minima appear last.','จับคู่ช่วงเงินเดือนที่ทับซ้อนกัน การเรียงเงินเดือนต้องเลือกสกุลเงินเดียวและใช้เงินเดือนขั้นต่ำ งานที่ไม่ระบุขั้นต่ำอยู่ท้ายรายการ') }}</p>
           </div>
         </details>
@@ -69,6 +77,7 @@ import { JobArrangementFieldsComponent,jobAttributeLabel } from '../../../../sha
           @if(filters().workMode){<span class="rounded-full border border-white/70 px-3 py-1">{{ label(filters().workMode!) }}</span>}
           @if(filters().salaryMin!=null||filters().salaryMax!=null||filters().currency){<span class="rounded-full border border-white/70 px-3 py-1">{{ filters().salaryMin??'—' }} – {{ filters().salaryMax??'—' }} {{ filters().currency }}</span>}
           @if(filters().sort&&filters().sort!=='NEWEST'){<span class="rounded-full border border-white/70 px-3 py-1">{{ label(filters().sort!) }}</span>}
+          @if(filters().postedWithinDays){<span class="rounded-full border border-white/70 px-3 py-1">{{ language.text('Last ' + filters().postedWithinDays + 'd', filters().postedWithinDays + ' วันล่าสุด') }}</span>}
           <button type="button" class="underline" (click)="error.set(null);search.emit({page: 0, size: 8})">{{ language.text('Clear filters','ล้างตัวกรอง') }}</button>
         </div>
       }
@@ -89,9 +98,10 @@ export class JobFilterComponent implements OnInit {
   protected readonly employmentType=linkedSignal(()=>this.filters().employmentType??null);
   protected readonly workMode=linkedSignal(()=>this.filters().workMode??null);
   protected readonly sort=linkedSignal<JobSort>(()=>this.filters().sort??'NEWEST');
+  protected readonly postedWithinDays=linkedSignal<number|null>(()=>this.filters().postedWithinDays??null);
   protected readonly sorts=jobSorts;protected readonly error=signal<string|null>(null);
   protected readonly advancedOpen=signal(false);
-  protected readonly hasFilters=computed(()=>{const f=this.filters();return !!(f.q||f.location||f.currency||f.salaryMin!=null||f.salaryMax!=null||f.employmentType||f.workMode||(f.sort&&f.sort!=='NEWEST'));});
+  protected readonly hasFilters=computed(()=>{const f=this.filters();return !!(f.q||f.location||f.currency||f.salaryMin!=null||f.salaryMax!=null||f.employmentType||f.workMode||f.postedWithinDays||(f.sort&&f.sort!=='NEWEST'));});
   protected label(value:string):string{return jobAttributeLabel(value,this.language);}
 
   ngOnInit(): void {
@@ -113,7 +123,7 @@ export class JobFilterComponent implements OnInit {
   }
 
   protected submit(): void {
-    const filters:JobFilter={q:this.keyword().trim(),location:this.location().trim(),salaryMin:this.salaryMin(),salaryMax:this.salaryMax(),currency:this.currency().trim().toUpperCase(),employmentType:this.employmentType(),workMode:this.workMode(),sort:this.sort(),page:0,size:8};
+    const filters:JobFilter={q:this.keyword().trim(),location:this.location().trim(),salaryMin:this.salaryMin(),salaryMax:this.salaryMax(),currency:this.currency().trim().toUpperCase(),employmentType:this.employmentType(),workMode:this.workMode(),sort:this.sort(),postedWithinDays:this.postedWithinDays(),page:0,size:8};
     const error=jobSearchError(filters);this.error.set(error);if(!error)this.search.emit(filters);
   }
 

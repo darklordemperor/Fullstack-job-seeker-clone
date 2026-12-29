@@ -5,10 +5,16 @@ import java.util.Locale;
 
 /** Shared normalized criteria for public results, saved results and publication matching. */
 public record JobCriteria(String query, String location, Integer salaryMin, Integer salaryMax, String currency,
-                          EmploymentType employmentType, WorkMode workMode, JobSort sort) {
+                          EmploymentType employmentType, WorkMode workMode, JobSort sort, Integer postedWithinDays) {
+    public JobCriteria(String query, String location, Integer salaryMin, Integer salaryMax, String currency,
+                       EmploymentType employmentType, WorkMode workMode, JobSort sort) {
+        this(query, location, salaryMin, salaryMax, currency, employmentType, workMode, sort, null);
+    }
     public JobCriteria {
         query = text(query); location = text(location); currency = text(currency).toUpperCase(Locale.ROOT);
         sort = sort == null ? JobSort.NEWEST : sort;
+        if (postedWithinDays != null && postedWithinDays != 1 && postedWithinDays != 7 && postedWithinDays != 30)
+            throw new DomainException("Posted within filter must be 1, 7, or 30 days");
         if (query.length() > 150 || location.length() > 100)
             throw new DomainException("Keep keywords within 150 characters and location within 100");
         if ((salaryMin != null && salaryMin < 0) || (salaryMax != null && salaryMax < 0)

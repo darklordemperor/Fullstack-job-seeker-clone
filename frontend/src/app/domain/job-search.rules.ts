@@ -18,6 +18,9 @@ export function jobFiltersFromParams(params: {get(name:string):string|null}): {f
   if (type && !employmentTypes.includes(type as EmploymentType)) return {filters,error:'Choose a valid employment type.'};
   if (mode && !workModes.includes(mode as WorkMode)) return {filters,error:'Choose a valid work mode.'};
   if (sort && !jobSorts.includes(sort as JobSort)) return {filters,error:'Choose a valid sort order.'};
+  const posted = amount(params.get('postedWithinDays'));
+  if (posted != null && posted !== 1 && posted !== 7 && posted !== 30) return {filters,error:'Choose a valid posted date range.'};
+  filters.postedWithinDays = posted;
   filters.employmentType=(type||null) as EmploymentType|null;
   filters.workMode=(mode||null) as WorkMode|null;filters.sort=(sort||'NEWEST') as JobSort;
   if (!Number.isInteger(filters.page)) filters.page=0;
@@ -27,7 +30,7 @@ export function jobFiltersFromParams(params: {get(name:string):string|null}): {f
 export function jobFilterParams(filters:JobFilter):Record<string,string|number|null> {
   return {q:filters.q?.trim()||null,location:filters.location?.trim()||null,salaryMin:filters.salaryMin??null,salaryMax:filters.salaryMax??null,
     currency:filters.currency?.trim().toUpperCase()||null,employmentType:filters.employmentType||null,workMode:filters.workMode||null,
-    sort:filters.sort&&filters.sort!=='NEWEST'?filters.sort:null,page:filters.page||null};
+    sort:filters.sort&&filters.sort!=='NEWEST'?filters.sort:null,postedWithinDays:filters.postedWithinDays??null,page:filters.page||null};
 }
 
 function amount(value:string|null):number|null { return value===null||value.trim()===''?null:Number(value); }

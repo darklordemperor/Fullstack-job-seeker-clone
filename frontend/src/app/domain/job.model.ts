@@ -42,4 +42,5 @@ export interface JobFilter {
   employmentType?: EmploymentType | null;
   workMode?: WorkMode | null;
   sort?: JobSort;
+  postedWithinDays?: number | null;
 }
