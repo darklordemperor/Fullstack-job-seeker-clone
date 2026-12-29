@@ -54,14 +54,28 @@ import { SavedJobsStore } from './saved-jobs.store';
       } @else if (store.jobs().length) {
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
           <p class="text-sm text-slate-600">{{ (store.total() | localNumber) }} {{ ('saved' | t) }} {{ store.total() === 1 ? (('job' | t)) : (('jobs' | t)) }}</p>
-          @if (selectedIds().length) {
-            <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="search" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+              [placeholder]="language.text('Search saved jobs…', 'ค้นหางานที่บันทึก…')"
+              [ngModel]="searchText()" (ngModelChange)="searchText.set($event)" />
+            <select class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold"
+              [attr.aria-label]="language.text('Filter by priority', 'กรองตามลำดับความสำคัญ')"
+              [ngModel]="priorityFilter()" (ngModelChange)="priorityFilter.set($event)">
+              <option value="ALL">{{ language.text('All priorities', 'ทุกระดับความสำคัญ') }}</option>
+              <option value="HIGH">{{ language.text('High priority', 'สำคัญมาก') }}</option>
+              <option value="MEDIUM">{{ language.text('Medium priority', 'ปานกลาง') }}</option>
+              <option value="LOW">{{ language.text('Low priority', 'สำคัญน้อย') }}</option>
+            </select>
+            <button type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-blue-600" (click)="exportCsv()">
+              {{ language.text('Export CSV', 'ส่งออก CSV') }}
+            </button>
+            @if (selectedIds().length) {
               <button type="button" class="rounded-lg bg-[#174ea6] px-4 py-2 text-xs font-bold text-white disabled:opacity-50" [disabled]="comparedJobs().length < 2" (click)="comparing.set(!comparing())">
                 {{ comparing() ? language.text('Hide comparison', 'ซ่อนตารางเปรียบเทียบ') : language.text('Compare selected (' + selectedIds().length + '/3)', 'เปรียบเทียบที่เลือก (' + selectedIds().length + '/3)') }}
               </button>
               <button type="button" class="text-xs font-semibold text-slate-600 underline" (click)="clearSelection()">{{ language.text('Clear', 'ล้าง') }}</button>
-            </div>
-          }
+            }
+          </div>
         </div>
         @if (comparing() && comparedJobs().length >= 2) {
           <section class="card-surface mb-6 overflow-x-auto p-5" [attr.aria-label]="language.text('Job comparison', 'เปรียบเทียบงาน')">
@@ -105,7 +119,7 @@ import { SavedJobsStore } from './saved-jobs.store';
           </section>
         }
         <div class="grid gap-4">
-          @for (job of store.jobs(); track job.jobId) {
+          @for (job of filteredJobs(); track job.jobId) {
             <article class="card-surface flex min-w-0 flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
               <div class="min-w-0 flex-1 break-words">
                 <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold"
@@ -165,6 +179,17 @@ export class SavedJobsComponent implements OnInit {
   protected readonly selectedIds = signal<string[]>([]);
   protected readonly comparing = signal(false);
   protected readonly notes = signal<Record<string, SavedJobNote>>({});
+  protected readonly searchText = signal('');
+  protected readonly priorityFilter = signal<'ALL' | SavedJobPriority>('ALL');
+  protected readonly filteredJobs = computed(() => {
+    const q = this.searchText().trim().toLowerCase();
+    const prio = this.priorityFilter();
+    return this.store.jobs().filter((job) => {
+      if (q && !`${job.title} ${job.companyName} ${job.location ?? ''}`.toLowerCase().includes(q)) return false;
+      if (prio !== 'ALL' && this.draftPriority(job.jobId) !== prio) return false;
+      return true;
+    });
+  });
   protected readonly comparedJobs = computed(() =>
     this.store.jobs().filter(j => this.selectedIds().includes(j.jobId)),
   );
@@ -226,6 +251,30 @@ export class SavedJobsComponent implements OnInit {
   protected clearSelection(): void {
     this.selectedIds.set([]);
     this.comparing.set(false);
+  }
+
+  protected exportCsv(): void {
+    const rows = [
+      ['Title', 'Company', 'Location', 'Status', 'Priority', 'Personal Note', 'Saved At'],
+      ...this.filteredJobs().map((j) => [
+        j.title,
+        j.companyName,
+        j.location ?? '',
+        j.status,
+        this.draftPriority(j.jobId),
+        this.draftNote(j.jobId),
+        j.savedAt,
+      ]),
+    ];
+    const escape = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = rows.map((r) => r.map(escape).join(',')).join('\r\n');
+    if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return;
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'saved-jobs.csv';
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   @HostListener('window:keydown.escape')
